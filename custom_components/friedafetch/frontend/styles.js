@@ -20,6 +20,20 @@ export const STYLE = `
   .client { display: flex; gap: 4px 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
   .client .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .client .seen { margin-left: auto; white-space: nowrap; }
+  /* rights per access token */
+  .access > p.muted { margin: 0 0 10px; font-size: 13px; }
+  .acclist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+  .acc { border: 1px solid var(--divider-color, #e0e0e0); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; min-width: 0; }
+  .acc.gone { opacity: .75; }
+  .acc-head { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; font-size: 14px; }
+  .acc-head .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .acc-head .seen { margin-left: auto; font-size: 12.5px; white-space: nowrap; }
+  .acc-who { font-size: 12.5px; overflow-wrap: anywhere; }
+  .acc-scopes { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .accsw { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; min-height: 32px; }
+  .accsw .n { font-size: 11.5px; }
+  .accsw.fixed { cursor: default; color: var(--secondary-text-color); }
+  .accsw.fixed ha-icon { --mdc-icon-size: 16px; }
   /* usage */
   .usage-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
   .chart { display: flex; align-items: flex-end; gap: 4px; height: 120px; padding-top: 6px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }

@@ -65,7 +65,9 @@ const [{ I18N }, { STYLE }, W] = await Promise.all([
 const { ico, esc, fmt, parseTime, fmtDateTime, fmtDate, fmtClock, fmtNum } = W;
 
 // Widgets and the optional columns of the change log (true = shown by default).
-const WIDGETS = [{ id: "overview" }, { id: "approvals" }, { id: "usage" }, { id: "activity" }];
+const WIDGETS = [{ id: "overview" }, { id: "access" }, { id: "approvals" }, { id: "usage" }, { id: "activity" }];
+// The areas a token can be given (reading is always allowed), in the order the panel shows them.
+const SCOPES = ["mail", "send", "calendar", "contacts", "notes", "delete"];
 const TABLE_COLUMNS = { audit: { time: true, who: true, area: false, res: true } };
 
 // Adds data-label attributes to the cells of each row so the CSS can stack tables on phones.
@@ -340,7 +342,7 @@ class FriedaPanel extends HTMLElement {
 
   async _reload() {
     await this._loadAccounts();
-    const jobs = [this._loadOverview(), this._loadAudit(), this._loadApprovals()];
+    const jobs = [this._loadOverview(), this._loadAudit(), this._loadApprovals(), this._loadAccess()];
     await Promise.all(jobs.map((j) => j.catch(() => null)));
   }
 
@@ -366,6 +368,73 @@ class FriedaPanel extends HTMLElement {
 
   async _loadOverview() {
     this._s.overview = await this._ws({ type: "friedafetch/overview", entry_id: this._s.entryId });
+  }
+
+  async _loadAccess() {
+    this._s.access = await this._ws({ type: "friedafetch/access/list" });
+  }
+
+  // A switch changed: the token's areas are what its switches show (all on: no limit, as for an unknown token).
+  // Switches stay usable while saving (a disabled one would lose the keyboard focus): changes go out one by one.
+  _accessQueue(fn) {
+    this._accessChain = (this._accessChain || Promise.resolve()).then(() => this._call(fn));
+    return this._accessChain;
+  }
+
+  async _setScopes(tokenId) {
+    const boxes = [...this.shadowRoot.querySelectorAll(`input[data-scope][data-token="${CSS.escape(tokenId)}"]`)];
+    const on = boxes.filter((b) => b.checked).map((b) => b.dataset.scope);
+    const scopes = on.length === SCOPES.length ? null : on;
+    await this._accessQueue(async () => {
+      const res = await this._ws({ type: "friedafetch/access/set", token_id: tokenId, scopes });
+      this._s.access = { ...this._s.access, ...res };
+    });
+  }
+
+  async _setNewReadOnly(value) {
+    await this._accessQueue(async () => {
+      const res = await this._ws({ type: "friedafetch/access/set", new_read_only: value });
+      this._s.access = { ...this._s.access, ...res };
+    });
+  }
+
+  async _forgetToken(tokenId) {
+    await this._call(async () => {
+      const res = await this._ws({ type: "friedafetch/access/forget", token_id: tokenId });
+      this._s.access = { ...this._s.access, ...res };
+    });
+  }
+
+  // Rights per access token: what each Home Assistant token may do on the endpoint.
+  _renderAccess() {
+    const t = this.t;
+    const acc = this._s.access;
+    if (!acc) return "";
+    const counts = acc.scopes || {};
+    const off = this._s.busy ? "disabled" : "";
+    const rows = (acc.tokens || [])
+      .map((tk) => {
+        const id = esc(tk.id);
+        const fresh = parseTime(tk.last_seen) && Date.now() - parseTime(tk.last_seen).getTime() < 24 * 3600 * 1000;
+        const who = [tk.user, tk.client].filter(Boolean).join(" · ");
+        const name = tk.exists ? tk.name || t.accTokenNoName : t.accTokenGone;
+        const switches = SCOPES.map((sc) => {
+          const n = counts[sc] ?? 0;
+          return `<label class="accsw"><input type="checkbox" class="switch" data-scope="${sc}" data-token="${id}" ${tk.scopes.includes(sc) ? "checked" : ""}><span>${esc(t.scope[sc])}</span><span class="muted n">${esc(fmtNum(n))}</span></label>`;
+        }).join("");
+        const state = tk.limited ? (tk.scopes.length === 1 ? t.accReadOnly : t.accLimited) : t.accAll;
+        return `<li class="acc ${tk.exists ? "" : "gone"}">
+          <div class="acc-head"><span class="dot ${fresh ? "" : "off"}"></span><strong class="nm">${esc(name)}</strong><span class="badge ${tk.limited ? "" : "warn"}">${esc(state)}</span><span class="muted seen">${esc(tk.last_seen ? fmt(t.clientSeen, this._rel(tk.last_seen)) : "")}</span></div>
+          ${who ? `<div class="muted acc-who">${esc(who)}</div>` : ""}
+          ${tk.exists ? `<div class="acc-scopes" role="group" aria-label="${esc(fmt(t.accScopesOf, name))}"><span class="accsw fixed"><ha-icon icon="mdi:check"></ha-icon><span>${esc(t.scope.read)}</span></span>${switches}</div>` : `<div class="line"><span class="muted">${esc(t.accGoneHint)}</span><button class="link small" data-action="access-forget" data-token="${id}" ${off}>${esc(t.accForget)}</button></div>`}
+        </li>`;
+      })
+      .join("");
+    return `<div class="card access"><div class="chead"><h2>${esc(t.accTitle)}</h2></div>
+      <p class="muted">${esc(t.accIntro)}</p>
+      <label class="accsw newro"><input type="checkbox" class="switch" id="acc-new-ro" ${acc.new_read_only ? "checked" : ""}><span>${esc(t.accNewReadOnly)}</span></label>
+      ${rows ? `<ul class="acclist">${rows}</ul>` : `<p class="muted">${esc(t.accNone)}</p>`}
+    </div>`;
   }
 
   async _loadApprovals() {
@@ -898,7 +967,15 @@ class FriedaPanel extends HTMLElement {
     const single = (id, html) => `<section class="widget w-full" data-widget="${id}">${html}</section>`;
     const content = {
       overview: () =>
-        W.renderWidgets(this._layout, { overview: { title: t.overview, html: this._renderOverview() }, usage: { title: t.usage, html: this._renderUsage() } }, t),
+        W.renderWidgets(
+          this._layout,
+          {
+            overview: { title: t.overview, html: this._renderOverview() },
+            access: { title: t.accTitle, html: this._renderAccess() },
+            usage: { title: t.usage, html: this._renderUsage() },
+          },
+          t
+        ),
       approvals: () => single("approvals", this._renderApprovals()),
       activity: () => single("activity", this._renderActivity()),
     };
@@ -947,6 +1024,7 @@ class FriedaPanel extends HTMLElement {
         approve: () => this._decide(el.dataset.id, "approve"),
         deny: () => this._decide(el.dataset.id, "deny"),
         "audit-clear": () => this._clearAudit(),
+        "access-forget": () => this._forgetToken(el.dataset.token),
         "usage-reset": () => this._resetUsage(),
         "confirm-yes": () => this._confirmDone(true),
         "confirm-no": () => this._confirmDone(false),
@@ -989,6 +1067,8 @@ class FriedaPanel extends HTMLElement {
       if (ev.key === "Escape" && !this._s.keys) this._confirmDone(false);
     });
     root.querySelectorAll('[data-action="keys-close"]').forEach((el) => el.addEventListener("click", () => this._keysClose()));
+    root.querySelectorAll("input[data-scope]").forEach((el) => el.addEventListener("change", () => this._setScopes(el.dataset.token)));
+    root.querySelector("#acc-new-ro")?.addEventListener("change", (ev) => this._setNewReadOnly(ev.target.checked));
     root.querySelectorAll("[data-filter]").forEach((el) => {
       el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
         this._s.filter = { ...this._s.filter, [el.dataset.filter]: el.value };

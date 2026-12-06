@@ -15,7 +15,9 @@ from .conftest import APP_PASSWORD, APPLE_ID
 from .contract import assert_contract
 
 
-async def test_panel_answers_keep_their_shape(hass: HomeAssistant, mock_discover: AsyncMock, hass_ws_client) -> None:
+async def test_panel_answers_keep_their_shape(
+    hass: HomeAssistant, mock_discover: AsyncMock, hass_ws_client, hass_client
+) -> None:
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=APPLE_ID,
@@ -52,6 +54,13 @@ async def test_panel_answers_keep_their_shape(hass: HomeAssistant, mock_discover
     await usage.async_record(entry.entry_id, "icloud_search_mail", write=False, ok=True, source="friedafetch")
     await usage.async_record(entry.entry_id, "icloud_send_mail", write=True, ok=False, source="mcp_server")
 
+    # a client used the endpoint: its token is in the rights list
+    http = await hass_client()
+    await http.post(
+        "/api/friedafetch",
+        json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"clientInfo": {"name": "Claude"}}},
+        headers={"Accept": "application/json", "Content-Type": "application/json"},
+    )
     ws = await hass_ws_client(hass)
     for i, (command, extra) in enumerate(
         [
@@ -59,6 +68,7 @@ async def test_panel_answers_keep_their_shape(hass: HomeAssistant, mock_discover
             ("friedafetch/overview", {"entry_id": entry.entry_id}),
             ("friedafetch/approvals/list", {"entry_id": entry.entry_id}),
             ("friedafetch/audit/list", {"entry_id": entry.entry_id}),
+            ("friedafetch/access/list", {}),
         ],
         start=1,
     ):

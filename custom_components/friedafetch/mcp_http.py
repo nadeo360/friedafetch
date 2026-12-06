@@ -35,6 +35,7 @@ from typing import Any
 from aiohttp import web
 from aiohttp.web_exceptions import HTTPBadRequest, HTTPForbidden, HTTPNotFound, HTTPRequestEntityTooLarge
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
+from homeassistant.components.http.const import KEY_HASS_REFRESH_TOKEN_ID
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONTENT_TYPE_JSON
 from homeassistant.core import Context, HomeAssistant, callback
@@ -42,6 +43,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import llm
 from homeassistant.util import dt as dt_util
 
+from .access import READ_ONLY, async_get_access, tool_scope
 from .accounts import account_label
 from .const import CONF_APPLE_ID, CONF_ENDPOINT_ADMIN_ONLY, DEFAULT_ENDPOINT_ADMIN_ONLY, DOMAIN
 from .llm_api import API_PROMPT, ICloudClients, build_tools, capability_hints
@@ -112,18 +114,23 @@ def _is_read_only(tool: Any) -> bool:
 
 
 @callback
-def async_served_tools(hass: HomeAssistant, profile: str = "full") -> list[ServedTool]:
+def async_served_tools(
+    hass: HomeAssistant, profile: str = "full", scopes: frozenset[str] | None = None
+) -> list[ServedTool]:
     """Collect the tools of all loaded entries.
 
     With one account the tools keep their plain names. With several accounts
     the oldest entry keeps the plain names and every further entry gets a
-    suffix derived from its account label (options) or Apple ID so that names stay unique.
+    suffix derived from its account label (options) or Apple ID so that names stay unique. With ``scopes`` only
+    the tools of those areas are served (the rights of the access token, see access.py).
     """
     served: list[ServedTool] = []
     for index, entry in enumerate(_loaded_entries(hass)):
         suffix = "" if index == 0 else _tool_suffix(entry)
         for tool in build_tools(entry.runtime_data):
             if profile == "readonly" and not _is_read_only(tool):
+                continue
+            if scopes is not None and tool_scope(tool) not in scopes:
                 continue
             served.append(ServedTool(name=f"{tool.name}{suffix}", tool=tool, entry=entry))
     return served
@@ -213,15 +220,20 @@ def _instructions(hass: HomeAssistant, profile: str = "full") -> str:
 
 
 async def _call_tool(
-    hass: HomeAssistant, params: dict[str, Any], context: Context, profile: str
+    hass: HomeAssistant, params: dict[str, Any], context: Context, profile: str, scopes: frozenset[str] | None = None
 ) -> dict[str, Any] | None:
     """The result of ``tools/call``; None when the parameters are not a tool call."""
     name, arguments = params.get("name"), params.get("arguments") or {}
     if not isinstance(name, str) or not isinstance(arguments, dict):
         return None
     _LOGGER.debug("MCP tool call: %s(%s)", name, arguments)
-    served = next((s for s in async_served_tools(hass, profile) if s.name == name), None)
+    served = next((s for s in async_served_tools(hass, profile, scopes) if s.name == name), None)
     if served is None:
+        if scopes is not None and any(s.name == name for s in async_served_tools(hass, profile)):
+            return _error_result(
+                f"{name} is not allowed for this access token; an admin can allow it in the Frieda panel",
+                "not_permitted",
+            )
         return _error_result(f"Unknown tool: {name}", "unknown_tool")
     try:
         async with asyncio.timeout(TIMEOUT):
@@ -321,15 +333,24 @@ async def async_handle_streamable_message(
         return web.Response(status=HTTPStatus.ACCEPTED)
 
     request_id, method, params = message["id"], message["method"], message.get("params") or {}
+    # the rights belong to the access token: the name a client announces proves nothing
+    access = await async_get_access(hass)
+    token_id = request.get(KEY_HASS_REFRESH_TOKEN_ID)
+    info = params.get("clientInfo") if method == "initialize" and isinstance(params, dict) else None
+    client = str(info.get("name") or "") if isinstance(info, dict) else None
+    await access.async_seen(token_id, client=client or None)
+    scopes = READ_ONLY if profile == "readonly" else access.scopes(token_id)
     if method == "initialize":
         await _note_client(hass, params, profile)
         return _jsonrpc_result(request_id, _initialize_result(hass, params, data.version, profile))
     if method == "ping":
         return _jsonrpc_result(request_id, {})
     if method == "tools/list":
-        return _jsonrpc_result(request_id, {"tools": [_format_tool(s) for s in async_served_tools(hass, profile)]})
+        return _jsonrpc_result(
+            request_id, {"tools": [_format_tool(s) for s in async_served_tools(hass, profile, scopes)]}
+        )
     if method == "tools/call":
-        result = await _call_tool(hass, params, context, profile)
+        result = await _call_tool(hass, params, context, profile, scopes)
         if result is None:
             return _jsonrpc_error(request_id, INVALID_PARAMS, "Invalid params")
         return _jsonrpc_result(request_id, result)

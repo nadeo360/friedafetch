@@ -1,4 +1,32 @@
 {
+ "friedafetch/access/list": {
+  "new_read_only": "bool",
+  "scopes": {
+   "calendar": "num",
+   "contacts": "num",
+   "delete": "num",
+   "mail": "num",
+   "notes": "num",
+   "read": "num",
+   "send": "num"
+  },
+  "tokens": [
+   {
+    "admin": "bool",
+    "client": "str",
+    "exists": "bool",
+    "first_seen": "str",
+    "id": "str",
+    "last_seen": "str",
+    "limited": "bool",
+    "name": "str",
+    "scopes": [
+     "str"
+    ],
+    "user": "str"
+   }
+  ]
+ },
  "friedafetch/accounts": {
   "accounts": [
    {
@@ -75,7 +103,15 @@
   }
  },
  "friedafetch/overview": {
-  "clients": [],
+  "clients": [
+   {
+    "first_seen": "str",
+    "last_seen": "str",
+    "name": "str",
+    "profile": "str",
+    "version": "null"
+   }
+  ],
   "endpoint": {
    "active": "bool",
    "admin_only": "bool",

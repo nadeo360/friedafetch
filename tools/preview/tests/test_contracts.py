@@ -21,6 +21,7 @@ REQUESTS = {
     "friedafetch/overview": {"entry_id": "e1"},
     "friedafetch/approvals/list": {"entry_id": "e1"},
     "friedafetch/audit/list": {"entry_id": "e1"},
+    "friedafetch/access/list": {},
 }
 
 

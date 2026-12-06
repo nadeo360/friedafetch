@@ -34,7 +34,7 @@ const data = {
     postfach: { state: "running", version: "__POSTFACH_VERSION__", status: { rules_total: 4, rules_enabled: 3, auto: true, interval: 5, push: "listening", last_run: { trigger: "auto", finished: iso(2), checked: 0, matched: 0 } } },
     usage: { today: b(12, 3), week: b(80, 14, 1), month: b(240, 40, 2), total: b(900, 120, 5), since: day(30), last: { time: iso(3), tool: "icloud_search_mail", source: "friedafetch" },
       series: Array.from({ length: 14 }, (_, i) => ({ date: day(13 - i), read: (i * 7) % 15, write: i % 4, error: 0 })), tools: [{ tool: "icloud_search_mail", count: 120 }, { tool: "icloud_list_events", count: 60 }, { tool: "icloud_send_mail", count: 9 }], sources: { friedafetch: 400, mcp_server: 120 } },
-    clients: [{ name: "Claude", version: "1.0", profile: "full", last_seen: iso(3) }], injection_locks: [] },
+    clients: [{ name: "Claude", version: "1.0", profile: "full", first_seen: iso(400), last_seen: iso(3) }], injection_locks: [] },
   "friedafetch/approvals/list": { enabled: true, requests: new URLSearchParams(location.search).get("approvals") ? [
     { id: "a1", created: new Date(Date.now() - 120000).toISOString(), expires: new Date(Date.now() + 600000).toISOString(), client: "Claude", tool: "icloud_send_mail", reason: "delay", summary: "„Angebot“ → bob@example.com", status: "pending" },
     { id: "a2", created: new Date(Date.now() - 300000).toISOString(), expires: new Date(Date.now() + 900000).toISOString(), client: "Claude", tool: "icloud_delete_mail", reason: "approval", summary: "3 Mails löschen", status: "pending" },
@@ -55,6 +55,16 @@ const data = {
 };
 data["friedafetch/accounts"].accounts[0].approvals_pending = data["friedafetch/approvals/list"].requests.filter((r) => r.status === "pending").length;
 // every field the backend sends (tests/contracts/ws.json; the browser tests check it)
+// rights per access token: example tokens (one with every area, one limited, one deleted in Home Assistant)
+const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+const SC = ["read", "mail", "send", "calendar", "contacts", "notes", "delete"];
+data["friedafetch/access/list"] = { new_read_only: false, scopes: { read: 20, mail: 6, send: 2, calendar: 4, contacts: 2, notes: 2, delete: 5 }, tokens: [
+  { id: "tok-claude-0001", name: "Claude Desktop", user: "Erika", admin: true, exists: true, client: "claude-ai", first_seen: ago(400), last_seen: ago(1), scopes: SC, limited: false },
+  { id: "tok-shortcuts-02", name: "Kurzbefehle iPhone", user: "Erika", admin: false, exists: true, client: "frieda-shortcuts", first_seen: ago(200), last_seen: ago(30), scopes: ["read", "calendar"], limited: true },
+  { id: "tok-old-000003", name: null, user: null, admin: null, exists: false, client: "cursor", first_seen: ago(900), last_seen: ago(600), scopes: ["read"], limited: true },
+] };
+const accessAnswer = () => { const a = data["friedafetch/access/list"]; return { tokens: a.tokens, new_read_only: a.new_read_only }; };
+window.__accessCalls = [];
 data["friedafetch/accounts"].version = "__BUILD__"; // the panel's own build: no "new version" hint
 data["friedafetch/overview"].entry_id = "e1";
 data["friedafetch/overview"].usage.last.ok = true;
@@ -74,6 +84,14 @@ if (q.get("tab")) userData.friedafetch_panel = { opts: { tabs: { current: q.get(
 el.hass = { language: "de", locale: { language: "de" }, connection: { subscribeMessage: async (cb, m) => { window.__live = window.__live || {}; window.__live[m.type] = cb; return () => { delete window.__live[m.type]; }; } }, callWS: async (m) => {
   if (m.type === "frontend/get_user_data") return { value: userData[m.key] ?? null };
   if (m.type === "frontend/set_user_data") { userData[m.key] = structuredClone(m.value); return null; }
+  if (m.type === "friedafetch/access/set") {
+    window.__accessCalls.push(structuredClone(m)); const a = data["friedafetch/access/list"];
+    if ("new_read_only" in m) a.new_read_only = m.new_read_only;
+    const tk = a.tokens.find((x) => x.id === m.token_id);
+    if (tk) { tk.limited = m.scopes !== null; tk.scopes = m.scopes === null ? SC : SC.filter((x) => x === "read" || m.scopes.includes(x)); }
+    return structuredClone(accessAnswer());
+  }
+  if (m.type === "friedafetch/access/forget") { const a = data["friedafetch/access/list"]; a.tokens = a.tokens.filter((x) => x.id !== m.token_id); return structuredClone(accessAnswer()); }
   if (m.type === "friedafetch/approvals/decide") { window.__decide = m; await new Promise((r) => setTimeout(r, Number(q.get("slow") || 2500))); return { request: { id: m.request_id, tool: "icloud_send_mail", status: m.decision === "approve" ? "executed" : "cancelled" } }; }
   return structuredClone(data[m.type] || {});
 } };

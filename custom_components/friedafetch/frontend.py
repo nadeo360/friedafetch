@@ -17,6 +17,7 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
+from .access import SCOPES, async_get_access, tool_scope
 from .accounts import account_label
 from .approvals import ApprovalError
 from .const import (
@@ -68,6 +69,9 @@ async def async_setup_frontend(hass: HomeAssistant, version: str) -> None:
         ws_audit_clear,
         ws_approvals_list,
         ws_approvals_decide,
+        ws_access_list,
+        ws_access_set,
+        ws_access_forget,
     ):
         websocket_api.async_register_command(hass, command)
     await panel_custom.async_register_panel(
@@ -381,3 +385,57 @@ async def ws_approvals_decide(
     else:
         req = await approvals.async_deny(msg["request_id"], decided_by)
     connection.send_result(msg["id"], {"request": req.to_dict()})
+
+
+# ----------------------------------------------------------------- rights per access token
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/access/list"})
+@websocket_api.require_admin
+@websocket_api.async_response
+@_ws_errors
+async def ws_access_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The access tokens that used the endpoint, their areas and how many tools each area has."""
+    access = await async_get_access(hass)
+    counts = {scope: 0 for scope in SCOPES}
+    for served in async_served_tools(hass):
+        counts[tool_scope(served.tool)] += 1
+    connection.send_result(
+        msg["id"], {"tokens": access.tokens(), "new_read_only": access.new_read_only, "scopes": counts}
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/access/set",
+        vol.Optional("token_id"): vol.All(str, vol.Length(min=8, max=64)),
+        vol.Optional("scopes"): vol.Any(None, [vol.In(SCOPES)]),
+        vol.Optional("new_read_only"): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+@_ws_errors
+async def ws_access_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Set the areas of a token (None: all) or whether new tokens start read-only."""
+    access = await async_get_access(hass)
+    if "new_read_only" in msg:
+        await access.async_set_new_read_only(msg["new_read_only"])
+    if "token_id" in msg:
+        if "scopes" not in msg:
+            raise FriedaWsError("scopes missing")
+        await access.async_set(msg["token_id"], msg["scopes"])
+    connection.send_result(msg["id"], {"tokens": access.tokens(), "new_read_only": access.new_read_only})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/access/forget", vol.Required("token_id"): vol.All(str, vol.Length(min=8, max=64))}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+@_ws_errors
+async def ws_access_forget(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Forget a token (its next request starts it again as new)."""
+    access = await async_get_access(hass)
+    await access.async_forget(msg["token_id"])
+    connection.send_result(msg["id"], {"tokens": access.tokens(), "new_read_only": access.new_read_only})

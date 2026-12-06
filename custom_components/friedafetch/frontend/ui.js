@@ -67,7 +67,7 @@ export function keepScroll(host, draw) {
 // ------------------------------------------------------------------ accessibility
 // Panels redraw their whole content on every change. These helpers keep that invisible for keyboard and screen
 // reader users: the focus stays on the same control, a dialog keeps the focus inside, and news is read out.
-const FOCUS_ATTRS = ["data-pager-do", "data-action", "data-v", "data-id", "data-k", "data-i", "data-w", "data-index", "data-scope", "data-dry", "data-filter", "data-search-table", "data-col-table", "data-col"];
+const FOCUS_ATTRS = ["data-pager-do", "data-action", "data-v", "data-id", "data-k", "data-i", "data-w", "data-index", "data-scope", "data-token", "data-dry", "data-filter", "data-search-table", "data-col-table", "data-col"];
 const CONTEXT_ATTRS = ["data-pager", "data-rule-id", "data-widget", "data-detail-for"];
 const FOCUSABLE = "button, input, select, textarea, summary, a[href]";
 const quote = (v) => `"${String(v).replace(/["\\]/g, "\\$&")}"`;
