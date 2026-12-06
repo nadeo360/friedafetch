@@ -4,7 +4,7 @@
 
 This document describes the architecture of **Frieda** (`friedafetch`, MCP connector for iCloud) and its extension
 **Frieda Postfach** (`friedafetch_mail`, inbox automation and AI sorting). It follows the
-[arc42](https://arc42.org) template. State: Frieda 2.0.34, Frieda Postfach 1.0.57 (December 2026).
+[arc42](https://arc42.org) template. State: Frieda 2.0.34, Frieda Postfach 1.0.59 (December 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -755,6 +755,7 @@ flowchart LR
 | Q50 | A tracking number from a private sale is typed into the panel | It is added (carrier from the number) and can be undone; when a DHL mail with that number arrives, it joins this parcel; with a key, DHL's live status follows it |
 | Q51 | A shop sends through Apple's “hide my email” relay, and its quiet parcel is marked as arrived | The relay is not learned as a quiet shop (it carries many shops); “never parcels from” takes only that one relay address. The exceptions fold away under one line below the list; each shop shows its name and is taken back on its own |
 | Q52 | A DHL key is saved in the panel or the options | DHL is asked once with a test number that was never sent; a refused key is not kept and said at the field. Only the key changed: the account takes it over without a restart, so the panel stays open; one line below the parcel list shows when DHL last answered or what went wrong. A reload for other options keeps the panel for 20 seconds instead of removing it (that sent open panels to the start page) |
+| Q53 | A reply marked *Done* (or a parcel, newsletter, date or rule idea hidden) is to come back later – after other changes, from the history, after a restart | The item is kept whole when it is dismissed (the last 40); *Undo* in the bar and in the history brings back exactly that one. The undo of the whole list (a snapshot, valid only while nothing changed) is left to the parcel corrections |
 
 ---
 

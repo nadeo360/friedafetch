@@ -4,7 +4,7 @@
 
 Dieses Dokument beschreibt die Architektur von **Frieda** (`friedafetch`, MCP-Connector für iCloud) und der
 Erweiterung **Frieda Postfach** (`friedafetch_mail`, Posteingangs-Automatik und KI-Sortierung) nach der Vorlage
-[arc42](https://arc42.org). Stand: Frieda 2.0.34, Frieda Postfach 1.0.57 (Dezember 2026).
+[arc42](https://arc42.org). Stand: Frieda 2.0.34, Frieda Postfach 1.0.59 (Dezember 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -778,6 +778,7 @@ flowchart LR
 | Q50 | Eine Sendungsnummer aus einem Privatverkauf wird im Panel eingetragen | Sie wird aufgenommen (Versanddienst aus der Nummer) und lässt sich rückgängig machen; kommt eine DHL-Mail mit dieser Nummer, gehört sie zu diesem Paket; mit Schlüssel folgt ihm der Live-Status von DHL |
 | Q51 | Ein Shop schreibt über Apples „E-Mail-Adresse verbergen“, und sein stilles Paket wird als angekommen vermerkt | Das Relay wird nicht als stiller Shop gelernt (es steht für viele Shops); „Keine Pakete von“ nimmt nur diese eine Relay-Adresse. Die Ausnahmen liegen eingeklappt unter einer Zeile unter der Liste; jeder Shop zeigt seinen Namen und lässt sich einzeln zurücknehmen |
 | Q52 | Ein DHL-Schlüssel wird im Panel oder in den Optionen gespeichert | DHL wird einmal mit einer nie verschickten Testnummer gefragt; ein abgelehnter Schlüssel wird nicht behalten und am Feld genannt. Ändert sich nur der Schlüssel, übernimmt ihn das Konto ohne Neustart, das Panel bleibt offen; eine Zeile unter der Paketliste zeigt, wann DHL zuletzt geantwortet hat oder was nicht klappt. Ein Neuladen wegen anderer Optionen lässt das Panel 20 Sekunden stehen, statt es zu entfernen (das schickte offene Panels zur Startseite) |
+| Q53 | Eine als *Erledigt* markierte Antwort (oder ein ausgeblendetes Paket, ein Newsletter, ein Termin, eine Regelidee) soll später zurückkommen – nach anderen Änderungen, aus dem Verlauf, nach einem Neustart | Der Eintrag wird beim Ausblenden ganz gemerkt (die letzten 40); *Rückgängig* in der Leiste und im Verlauf holt genau ihn zurück. Das Rückgängig der ganzen Liste (ein Abbild, gültig nur, solange sich nichts geändert hat) bleibt den Paket-Korrekturen |
 
 ---
 
