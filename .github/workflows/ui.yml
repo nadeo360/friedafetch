@@ -52,7 +52,16 @@ jobs:
           enable-cache: true
           cache-dependency-glob: requirements/ui.txt
       - run: uv pip install --system --require-hashes -r requirements/ui.txt
-      - run: python -m playwright install --with-deps ${{ matrix.browser }}
+      # the browser itself comes from the cache (same Playwright as the lock), only the system libraries from apt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ matrix.browser }}-${{ runner.os }}-${{ hashFiles('requirements/ui.txt') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: python -m playwright install-deps ${{ matrix.browser }}
       - name: Browser tests
         working-directory: tools/preview
         env:

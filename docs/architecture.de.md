@@ -4,7 +4,7 @@
 
 Dieses Dokument beschreibt die Architektur von **Frieda** (`friedafetch`, MCP-Connector für iCloud) und der
 Erweiterung **Frieda Postfach** (`friedafetch_mail`, Posteingangs-Automatik und KI-Sortierung) nach der Vorlage
-[arc42](https://arc42.org). Stand: Frieda 2.0.31, Frieda Postfach 1.0.50 (Dezember 2026).
+[arc42](https://arc42.org). Stand: Frieda 2.0.32, Frieda Postfach 1.0.51 (Dezember 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -593,7 +593,7 @@ antworten. Mit `?xss=1` füllt die Attrappe Betreffzeilen, Absender, Begründung
 Skript; ein Browsertest prüft, dass das Panel sie nur als Text zeigt und nichts ausführt.
 ### 8.8 Build und Release
 
-GitHub Actions bauen das Zip bei einem veröffentlichten Release, prüfen, dass die Manifest-Version zum Tag passt,
+GitHub Actions bauen das Zip, sobald der Tag gepusht ist (in einen Release-Entwurf), prüfen, dass die Manifest-Version zum Tag passt,
 ergänzen SHA-256 und (Frieda) eine CycloneDX-SBOM und attestieren die Build-Herkunft. Actions sind auf Commit-SHAs
 gepinnt und werden von Dependabot aktuell gehalten. Frieda und Frieda Postfach werden gemeinsam veröffentlicht, wenn
 sich eine Schnittstelle ändert – Frieda zuerst, weil die Prüfungen von Frieda Postfach gegen Friedas `main` laufen;
@@ -613,11 +613,14 @@ fünf Minuten nach dem Ende seines letzten Jobs noch als laufend zeigt, zählt n
 beim Warten trotzdem ab, schließt `--resume` dieselbe Version ab (Tag fehlt, `main` auf dem gepushten Commit, erneut
 CI, Release, Zip-Prüfung).
 
-Die Prüfungen vor dem Push laufen nebeneinander (Ruff, Bandit, basedpyright und pytest mit pytest-xdist) und dauern
-etwa eine halbe Minute; die Browsertests laufen hier, während die CI läuft, denn beide dauern etwa gleich lang. Ein
-Release dauert damit etwa so lange wie die CI (zwei bis drei Minuten) statt der Summe aller Schritte. Auch die CI
-führt pytest und die Browsertests parallel aus (die Browsertests mit mehr Workern als Kernen, denn sie warten
-meist auf das Panel).
+Vor dem Push laufen nur Ruff, Bandit und basedpyright (Sekunden). `main` und der Tag werden zusammen gepusht; danach
+laufen die CI, der Bau des Zips und hier die Tests (pytest-xdist) und die Browsertests nebeneinander. Scheitert einer
+davon, löscht das Skript Tag und Entwurf, und nichts ist veröffentlicht; sonst veröffentlicht es den Entwurf mit den
+Notizen. CodeQL, Scorecard und der Abhängigkeitsgraph melden Funde an anderer Stelle und lassen keinen Lauf
+scheitern, darum wartet das Release nicht auf sie. Ein Release dauert damit etwa so lange wie der langsamste CI-Job
+(anderthalb bis zwei Minuten). Die CI führt pytest parallel aus, die Browsertests mit mehr Workern als Kernen (sie
+warten meist auf das Panel), die WebKit-Tests von Postfach in zwei Jobs, und nimmt die Browser von Playwright aus
+einem Cache.
 
 ---
 

@@ -12,16 +12,17 @@ and never releases what CI has not passed:
 
  1. dev is clean and contains everything of origin/main (merged Dependabot pull requests), the tag is new;
  2. the manifest gets the version (one commit "Version X" on dev, if needed);
- 3. what CI runs, run here first (not with --skip-tests), on the commit to be released next to the other
-    repository's origin/main – exactly what CI will see: ruff, the tests (in parallel, with the IMAP tests where
-    Dovecot is installed), bandit and the type check side by side, in environments with the pinned versions of the
+ 3. before the push, in a few seconds: ruff, bandit and the type check, on the commit to be released next to the
+    other repository's origin/main – exactly what CI will see – in environments with the pinned versions of the
     requirement locks (built once in ~/.cache/friedafetch-release, again when a lock changes);
- 4. main takes dev by fast-forward and is pushed; the remote is checked to have exactly that commit;
- 5. every CI run of that commit has to succeed, and the browser tests, which run here meanwhile (they take as long
-    as CI, so they do not wait for each other);
- 6. the release is created with the notes (German, then English after a line "---");
- 7. the zip the release workflow attaches is downloaded: its checksum, its version and every file are compared with
-    the tagged source;
+ 4. main takes dev by fast-forward and is pushed together with the tag (atomically); the remote is checked;
+ 5. side by side: CI on GitHub, the release workflow (it builds the zip into a draft release as soon as the tag
+    arrives) and here the tests (in parallel, with the IMAP tests where Dovecot is installed) and the browser tests.
+    Every CI run of the commit has to succeed, and the tests here; if anything fails, the tag and the draft are
+    withdrawn and nothing is released. CodeQL, Scorecard and the dependency graph report findings elsewhere and
+    never fail a run, so the release does not wait for them;
+ 6. the draft is published with the notes (German, then English after a line "---");
+ 7. the zip is downloaded: its checksum, its version and every file are compared with the tagged source;
  8. back to dev.
 
 GitHub now and then leaves a run "in progress" although every job of it has finished: such a run counts by its jobs
@@ -50,7 +51,9 @@ from pathlib import Path
 
 CI_TIMEOUT = 45 * 60  # seconds
 ASSET_TIMEOUT = 20 * 60
-POLL = 10
+POLL = 5
+# workflows that report findings elsewhere (code scanning, the dependency graph) and do not fail a run because of them
+NOT_GATING = {"CodeQL", "OpenSSF Scorecard", "Dependency Graph", "Automatic Dependency Submission"}
 STUCK = 5 * 60  # a run whose jobs all finished and that has not changed for so long counts by its jobs
 OK = {"success", "skipped", "neutral"}
 CACHE = Path.home() / ".cache" / "friedafetch-release"
@@ -147,20 +150,20 @@ def _together(*commands: tuple) -> None:
         raise errors[0]  # type: ignore[misc]
 
 
-def fast_checks(here: Path) -> None:
-    """ruff, bandit, the type check and the tests (in parallel) side by side, in the worktree of the commit."""
+def _ci_python(here: Path) -> Path:
     reqs = here / "requirements"
     domain = integration(here)[0]
-    python = ci_env(f"{domain}-ci", [reqs / "test.txt", reqs / "types.txt", reqs / "lint.txt", reqs / "bandit.txt"])
-    dovecot = shutil.which("dovecot") or next((d for d in DOVECOT if Path(d).exists()), None)
-    if (here / "tests_imap").exists() and not dovecot:
-        print("  ! no Dovecot here: the IMAP tests are skipped locally (CI runs them)", flush=True)
-    env = {"IMAP_TESTS_REQUIRED": "1"} if dovecot and (here / "tests_imap").exists() else None
+    return ci_env(f"{domain}-ci", [reqs / "test.txt", reqs / "types.txt", reqs / "lint.txt", reqs / "bandit.txt"])
+
+
+def lint_checks(here: Path) -> None:
+    """ruff, bandit and the type check side by side: a few seconds, before anything is pushed."""
+    reqs = here / "requirements"
+    python = _ci_python(here)
     started = time.monotonic()
     commands: list[tuple] = [
         ((python, "-m", "ruff", "check", "."), {"cwd": here}),
         ((python, "-m", "ruff", "format", "--check", "."), {"cwd": here}),
-        ((python, "-m", "pytest", "-q", "-n", "auto", "-p", "no:cacheprovider"), {"cwd": here, "env": env}),
     ]
     if (reqs / "bandit.txt").exists():
         commands.append(
@@ -169,7 +172,34 @@ def fast_checks(here: Path) -> None:
     if (reqs / "types.txt").exists():
         commands.append(((python.parent / "basedpyright", "--pythonpath", python), {"cwd": here}))
     _together(*commands)
-    print(f"  checks and tests passed ({time.monotonic() - started:.0f} s)", flush=True)
+    print(f"  ruff, bandit and the type check passed ({time.monotonic() - started:.0f} s)", flush=True)
+
+
+def test_checks(here: Path) -> None:
+    """The tests in parallel (pytest-xdist), with the IMAP tests against Dovecot where it is installed."""
+    python = _ci_python(here)
+    dovecot = shutil.which("dovecot") or next((d for d in DOVECOT if Path(d).exists()), None)
+    if (here / "tests_imap").exists() and not dovecot:
+        print("  ! no Dovecot here: the IMAP tests are skipped locally (CI runs them)", flush=True)
+    env = {"IMAP_TESTS_REQUIRED": "1"} if dovecot and (here / "tests_imap").exists() else None
+    started = time.monotonic()
+    run(python, "-m", "pytest", "-q", "-n", "auto", "-p", "no:cacheprovider", cwd=here, env=env)
+    print(f"  tests passed ({time.monotonic() - started:.0f} s)", flush=True)
+
+
+def local_tests(here: Path, there: Path, other_env: str) -> list[Future]:
+    """The tests and the browser tests side by side, in the background; the caller collects them."""
+    pool = ThreadPoolExecutor(max_workers=2)
+    futures = [pool.submit(test_checks, here), pool.submit(browser_checks, here, there, other_env)]
+    pool.shutdown(wait=False)
+    return futures
+
+
+def collect(futures: list[Future]) -> None:
+    """Waits for local_tests; the first failure stops the release."""
+    for future in futures:
+        if err := future.exception():
+            raise ReleaseError(f"{err}\n\nThe tests here failed") from err
 
 
 def browser_checks(here: Path, there: Path, other_env: str) -> None:
@@ -269,7 +299,7 @@ def wait_for_ci(sha: str) -> None:
             )
         )
         # GitHub's own Dependabot jobs (event "dynamic") look at the dependencies, not at this commit
-        runs = [r for r in listed if r.get("event") != "dynamic"]
+        runs = [r for r in listed if r.get("event") != "dynamic" and r["workflowName"] not in NOT_GATING]
         for r in runs:
             if r["status"] != "completed" and (result := _finished_by_jobs(r["databaseId"], r.get("updatedAt") or "")):
                 print(f"  CI: {r['workflowName']} – all jobs done, GitHub did not close the run", flush=True)
@@ -346,8 +376,30 @@ def verify_assets(tag: str, domain: str, version: str) -> None:
     print(f"  {domain}.zip: checksum, version {version} and all {len(names)} files match the tag", flush=True)
 
 
+def publish(tag: str, title_: str, notes: Path) -> None:
+    """The draft the release workflow built becomes the release, with the notes."""
+    state = json.loads(run(gh(), "release", "view", tag, "--json", "isDraft,assets"))
+    if not state["isDraft"]:
+        raise ReleaseError(f"{tag} is published already")
+    run(gh(), "release", "edit", tag, "--draft=false", "--latest", "--title", title_, "--notes-file", str(notes))
+
+
+def withdraw(tag: str, *, pushed: bool) -> None:
+    """After a failure: the tag (here and on GitHub) and its draft go, so the version can be released again."""
+    print(f"  withdrawing {tag} and its draft – nothing was released", flush=True)
+    if pushed:
+        drafts = json.loads(run(gh(), "release", "list", "--json", "tagName,isDraft", "-L", "20"))
+        if any(r["tagName"] == tag and r["isDraft"] for r in drafts):
+            run(gh(), "release", "delete", tag, "--yes")
+        try:
+            run("git", "push", "-q", "origin", f":refs/tags/{tag}")
+        except ReleaseError as err:
+            print(f"  ! the tag stays on GitHub: {err}", flush=True)
+    run("git", "tag", "-d", tag)
+
+
 def resume(version: str, notes: Path) -> None:
-    """After a stop once main was pushed (CI too slow, a run GitHub did not close): wait for CI, then release."""
+    """After a stop once main and the tag were pushed (CI too slow, a run GitHub did not close): wait, publish."""
     root = Path(run("git", "rev-parse", "--show-toplevel"))
     domain, manifest = integration(root)
     tag = f"v{version}"
@@ -355,19 +407,14 @@ def resume(version: str, notes: Path) -> None:
     run("git", "fetch", "origin", "--tags")
     if manifest["version"] != version:
         raise ReleaseError(f"the manifest says {manifest['version']}, not {version}: nothing to resume")
-    if run("git", "tag", "--list", tag):
-        raise ReleaseError(f"the tag {tag} exists already")
-    sha = run("git", "rev-parse", "origin/main")
-    if run("git", "rev-parse", "HEAD") != sha:
-        raise ReleaseError("origin/main is not this commit: run the release without --resume")
-    print("5. CI", flush=True)
+    if not run("git", "tag", "--list", tag):
+        raise ReleaseError(f"the tag {tag} was not pushed: run the release without --resume")
+    sha = run("git", "rev-list", "-n", "1", tag)
+    print("5. CI and the zip", flush=True)
     wait_for_ci(sha)
     print(f"6. release {tag}", flush=True)
-    run(
-        gh(), "release", "create", tag, "--target", sha, "--title", title(manifest, version), "--notes-file", str(notes)
-    )
+    publish(tag, title(manifest, version), notes)
     print("7. release assets", flush=True)
-    run("git", "fetch", "origin", "--tags")
     verify_assets(tag, domain, version)
     print(f"Released {title(manifest, version)}: {run(gh(), 'release', 'view', tag, '--json', 'url', '-q', '.url')}")
 
@@ -379,6 +426,7 @@ def release(version: str, notes: Path, *, dry_run: bool, skip_tests: bool) -> No
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ReleaseError(f"'{version}' is not a version like 1.2.3")
     check_notes(notes)
+    started = time.monotonic()
 
     print("1. dev and origin/main", flush=True)
     if run("git", "branch", "--show-current") != "dev":
@@ -393,7 +441,7 @@ def release(version: str, notes: Path, *, dry_run: bool, skip_tests: bool) -> No
             "git rebase origin/main on dev first, then run this again"
         )
     if run("git", "tag", "--list", tag):
-        raise ReleaseError(f"the tag {tag} exists already")
+        raise ReleaseError(f"the tag {tag} exists already (a release that stopped while waiting: --resume)")
 
     print(f"2. version {version}", flush=True)
     path = root / "custom_components" / domain / "manifest.json"
@@ -407,65 +455,58 @@ def release(version: str, notes: Path, *, dry_run: bool, skip_tests: bool) -> No
             run("git", "add", str(path))
             run("git", "commit", "-q", "-m", f"Version {version}")
 
-    print("3. what CI runs, here first", flush=True)
+    print("3. ruff, bandit and the type check", flush=True)
     with worktrees(root, domain) as (here, there, other_env):
         if skip_tests:
             print("  (skipped)", flush=True)
         else:
-            fast_checks(here)
+            lint_checks(here)
         if dry_run:
             if not skip_tests:
-                browser_checks(here, there, other_env)
+                collect(local_tests(here, there, other_env))
             print(
                 f"Dry run done: {title(manifest, version)} would be released from {run('git', 'rev-parse', 'HEAD')[:7]}."
             )
             return
 
-        print("4. main and push", flush=True)
+        print("4. main and the tag", flush=True)
         run("git", "switch", "-q", "main")
         try:
             run("git", "merge", "-q", "--ff-only", "origin/main")
             run("git", "merge", "-q", "--ff-only", "dev")
             sha = run("git", "rev-parse", "HEAD")
-            run("git", "push", "origin", "main")
-            remote = run("git", "ls-remote", "origin", "refs/heads/main").split()[0]
-            if remote != sha:
-                raise ReleaseError(f"origin/main is {remote[:7]}, not the pushed {sha[:7]}")
+            run("git", "tag", tag, sha)
+            pushed = False
+            try:
+                run("git", "push", "-q", "--atomic", "origin", "main", f"refs/tags/{tag}")
+                pushed = True
+                remote: dict[str, str] = {}
+                for line in run("git", "ls-remote", "origin", "refs/heads/main", f"refs/tags/{tag}").splitlines():
+                    commit, ref = line.split("\t")
+                    remote[ref] = commit
+                if remote.get("refs/heads/main") != sha or remote.get(f"refs/tags/{tag}") != sha:
+                    raise ReleaseError(f"origin has not exactly {sha[:7]} as main and {tag}: {remote}")
 
-            print("5. CI, and the browser tests here meanwhile", flush=True)
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                browsers: Future | None = None if skip_tests else pool.submit(browser_checks, here, there, other_env)
+                print("5. CI and the zip on GitHub, the tests here meanwhile", flush=True)
+                local = [] if skip_tests else local_tests(here, there, other_env)
                 try:
                     wait_for_ci(sha)
                 finally:
-                    if browsers is not None and (err := browsers.exception()):
-                        raise ReleaseError(f"{err}\n\nThe browser tests failed here – nothing was released") from err
-        except BaseException:
+                    collect(local)
+
+                print(f"6. release {tag}", flush=True)
+                publish(tag, title(manifest, version), notes)
+            except BaseException:
+                withdraw(tag, pushed=pushed)
+                raise
+
+            print("7. release assets", flush=True)
+            verify_assets(tag, domain, version)
+        finally:
+            print("8. back to dev", flush=True)
             run("git", "switch", "-q", "dev")
-            raise
-
-    try:
-        print(f"6. release {tag}", flush=True)
-        run(
-            gh(),
-            "release",
-            "create",
-            tag,
-            "--target",
-            sha,
-            "--title",
-            title(manifest, version),
-            "--notes-file",
-            str(notes),
-        )
-
-        print("7. release assets", flush=True)
-        run("git", "fetch", "origin", "--tags")
-        verify_assets(tag, domain, version)
-    finally:
-        print("8. back to dev", flush=True)
-        run("git", "switch", "-q", "dev")
-    print(f"Released {title(manifest, version)}: {run(gh(), 'release', 'view', tag, '--json', 'url', '-q', '.url')}")
+    url = run(gh(), "release", "view", tag, "--json", "url", "-q", ".url")
+    print(f"Released {title(manifest, version)} in {time.monotonic() - started:.0f} s: {url}")
 
 
 def main() -> int:
