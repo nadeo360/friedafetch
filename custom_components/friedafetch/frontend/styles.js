@@ -34,6 +34,7 @@ export const STYLE = `
   .accsw .n { font-size: 11.5px; }
   .accsw.fixed { cursor: default; color: var(--secondary-text-color); }
   .accsw.fixed ha-icon { --mdc-icon-size: 16px; }
+  .acc.gone .line button.link { margin-left: -4px; }
   /* usage */
   .usage-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
   .chart { display: flex; align-items: flex-end; gap: 4px; height: 120px; padding-top: 6px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
