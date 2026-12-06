@@ -20,8 +20,8 @@ env:
 
 jobs:
   browser:
-    # one job per engine, side by side; within a job the tests run in parallel (pytest-xdist; 8 workers on 4 cores,
-    # since the tests mostly wait for the panel)
+    # one job per engine, side by side; within a job the tests run in parallel (pytest-xdist): Chromium with 8
+    # workers on 4 cores, since its tests mostly wait for the panel; WebKit needs the processor, 4 workers
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -31,8 +31,10 @@ jobs:
         include:
           - browser: chromium
             name: Chromium
+            workers: 8
           - browser: webkit
             name: WebKit
+            workers: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -66,7 +68,7 @@ jobs:
         working-directory: tools/preview
         env:
           POSTFACH_DIR: ${{ github.workspace }}/postfach
-        run: python -m pytest -q -n 8 --browser ${{ matrix.browser }} --tracing retain-on-failure --output "$RUNNER_TEMP/traces"
+        run: python -m pytest -q -n ${{ matrix.workers }} --browser ${{ matrix.browser }} --tracing retain-on-failure --output "$RUNNER_TEMP/traces"
       - name: Traces of failed tests
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
