@@ -270,8 +270,17 @@ a Frieda account, reuse its connection and guard rails, and add their tools to i
   the Apple ID, the sender address, the account label, the recipient allowlist, the notify service, protected and
   hidden calendars and mailboxes, the attachment folder and the names of calendars.
   Connections go exclusively over TLS to Apple endpoints; there is no telemetry.
+  TLS is left to Home Assistant's Python and OpenSSL: the post-quantum hybrid key exchange X25519MLKEM768 is used
+  wherever Apple offers it (CalDAV and CardDAV today; IMAP and SMTP still X25519).
+- **Installed files are checked:** every release zip carries `integrity.json`; if a file of the integration differs
+  from the release (a broken download, half an update), a repair names it. `scripts/verify_release.sh vX.Y.Z` checks a
+  downloaded release (checksum and signed provenance).
 - The MCP endpoint and the panel are protected by Home Assistant tokens and admin rights; tool groups, read-only
   mode, sending and deleting can be switched off individually.
+- **Rights per access token (panel card "Rights of the access tokens"):** every token that calls the endpoint is
+  listed with switches for its areas (mail, sending, calendar, contacts, notes, deleting); reading always stays. A
+  token sees and calls only the tools of its areas (others answer `not_permitted`). "New tokens may only read at first" makes
+  every token that was not seen before a reader until you give it more.
 - **Guard rails (options → Security):** hourly quotas per account for mail moves/deletions/flag changes, sent mails
   and deleted events/contacts/notes; a recipient policy for sending (any address, known contacts, or an allowlist of
   addresses/domains) with a recipient cap and optional BCC ban; protected calendars and mailboxes that AI clients may

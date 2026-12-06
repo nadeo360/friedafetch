@@ -336,8 +336,17 @@ die sich an ein Frieda-Konto hängen, dessen Verbindung und Leitplanken nutzen u
   Diagnosedaten geschwärzt, ebenso Apple-ID, Absenderadresse, Kontobezeichnung, Empfänger-Freigabeliste,
   Benachrichtigungsdienst, geschützte und verborgene Kalender und Postfächer, Anhang-Ordner und Kalendernamen.
   Verbindungen gehen ausschließlich per TLS an Apple-Endpunkte, es gibt keine Telemetrie.
+  TLS bleibt Python und OpenSSL von Home Assistant überlassen: Der Post-Quanten-Hybrid-Schlüsseltausch
+  X25519MLKEM768 wird genutzt, wo Apple ihn anbietet (heute CalDAV und CardDAV; IMAP und SMTP noch X25519).
+- **Installierte Dateien werden geprüft:** Jedes Release-Zip enthält `integrity.json`; weicht eine Datei der
+  Integration vom Release ab (abgebrochener Download, halbes Update), nennt eine Reparatur sie.
+  `scripts/verify_release.sh vX.Y.Z` prüft ein heruntergeladenes Release (Prüfsumme und signierte Herkunft).
 - MCP-Endpunkt und Panel sind durch Home-Assistant-Tokens bzw. Admin-Rechte geschützt; Tool-Gruppen, Nur-Lesen,
   Senden und Löschen sind einzeln abschaltbar.
+- **Rechte pro Zugang (Panel-Karte „Rechte der Zugänge“):** Jeder Token, der den Endpunkt ruft, steht dort mit
+  Schaltern für seine Bereiche (Mail, Senden, Kalender, Kontakte, Notizen, Löschen); Lesen bleibt immer. Ein Token
+  sieht und ruft nur die Werkzeuge seiner Bereiche (andere antworten `not_permitted`). „Neue Zugänge dürfen zunächst nur lesen“ macht
+  jeden bisher unbekannten Token zum Leser, bis du ihm mehr gibst.
 - **Leitplanken (Optionen → Sicherheit):** Stundenkontingente je Konto für Mail verschieben/löschen/markieren,
   gesendete Mails und gelöschte Termine/Kontakte/Notizen; eine Empfänger-Richtlinie beim Senden (beliebig, nur
   bekannte Kontakte oder eine Allowlist aus Adressen/Domains) mit Empfänger-Obergrenze und optionalem BCC-Verbot;

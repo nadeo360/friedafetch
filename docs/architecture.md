@@ -4,7 +4,7 @@
 
 This document describes the architecture of **Frieda** (`friedafetch`, MCP connector for iCloud) and its extension
 **Frieda Postfach** (`friedafetch_mail`, inbox automation and AI sorting). It follows the
-[arc42](https://arc42.org) template. State: Frieda 2.0.28, Frieda Postfach 1.0.47 (December 2026).
+[arc42](https://arc42.org) template. State: Frieda 2.0.29, Frieda Postfach 1.0.48 (December 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -405,6 +405,17 @@ flowchart LR
   mailbox.
 - **Injection lock:** a tool result containing `suspicious` content locks critical calls of that caller
   (platform:user) for a configurable time – parked for approval, or blocked without approvals.
+- **Rights per access token:** each Home Assistant token that calls the Frieda endpoint appears in the panel
+  (card “Rights of the access tokens”) with switches for its areas (mail, sending, calendar, contacts, notes, deleting); reading always
+  stays. A token sees only the tools of its areas in `tools/list` and gets `not_permitted` for the others. New tokens
+  can start read-only (ADR-57).
+- **Transport:** TLS through Home Assistant's Python and OpenSSL without own cipher or group settings (a test keeps it
+  so): post-quantum hybrid key exchange `X25519MLKEM768` wherever the server offers it (iCloud CalDAV and CardDAV
+  today; Apple's IMAP and SMTP offer X25519 only) (ADR-59).
+- **Installed files:** every release zip carries `integrity.json` with the SHA-256 of each file; on start a changed,
+  missing or extra code file raises a repair (ADR-60).
+- **Panel output:** mail, names and AI answers reach the DOM only as text (no `innerHTML` from data; a static test
+  forbids the sinks), links open only for http(s), and Postfach marks punycode hosts (`xn--`) as lookalikes.
 - **Bounded automation:** unattended and AI-requested rule runs change at most 100 messages (50 deletions) per run;
   rules and AI sorting count against the hourly mail-change quota; deferred messages follow in the next run.
 - **Untrusted content:** mail/note/event texts are sanitised (invisible/bidi characters), marked as third-party
@@ -551,6 +562,12 @@ own job; before a release that touches the look, longer walks run locally.
 catastrophic backtracking), since 1.0.42 also the patterns of orders and items and the names a shipping mail gives; **upgrade tests** start from stores written by older versions (e.g. 1.0.30 and 1.0.33)
 and check that nothing is lost and new fields are filled in.
 
+**Structured fuzzing** builds input like the real thing and breaks it where attackers do: MIME trees with odd
+charsets, encodings and unclosed parts, attachment names, DAV XML with external entities and entity bombs, calendar
+data with broken dates and rules; in Postfach conversations, the activity list and what the AI answers. It found two
+real faults (ADR-58). A **coverage gate** (`scripts/coverage_gate.py`) holds the total and the security modules above
+their floors in `pyproject.toml`.
+
 **Browser tests** (Playwright, Chromium and WebKit, desktop and phone): every repository tests its own panel on the
 dev preview, on the shared harness `tools/preview/harness.py`. **Contract tests** record the shape of every websocket
 answer from the real backend (`tests/contracts/ws.json`); the preview's mock must answer the same way. With `?xss=1` the mock fills subjects, senders, reasons and parcels with
@@ -562,6 +579,9 @@ and (Frieda) a CycloneDX SBOM, and attest the build provenance. Actions are pinn
 Dependabot. Frieda and Frieda Postfach are released together when an interface changes – Frieda first, since
 Frieda Postfach's checks run against Frieda's `main`; Frieda Postfach names the Frieda it needs
 (`MIN_FRIEDA_VERSION`) and shows a repair while an older one is installed.
+
+`scripts/verify_release.sh vX.Y.Z` checks a release in one step: checksum, signed provenance for exactly this tag
+and workflow (`gh attestation verify`), manifest version; the release script also checks the zip's `integrity.json`.
 
 `scripts/release.py` releases from a clean `dev`: it sets the version, runs locally what CI runs (Ruff, pytest incl.
 the IMAP tests where Dovecot is installed, Bandit, basedpyright, the browser tests) in throwaway worktrees next to the
@@ -633,6 +653,10 @@ finished counts by its jobs; if the script stops while waiting anyway, `--resume
 | ADR-54 | Speak the small stateless part of MCP in `mcp_http.py` instead of using the `mcp` SDK | Home Assistant pins `mcp` for its own integrations, so a major version arrives with a Home Assistant update: `mcp` 2.0 with 2026.11 removed `types.ClientRequestType`, and the import stopped Frieda and Frieda Postfach. The endpoint uses a fraction of the SDK: one JSON-RPC message in, one out | No import, no requirement, works on old and new Home Assistant alike; checked with the SDK clients 1.30 and 2.3. We follow the protocol ourselves: new revisions are added to `PROTOCOL_VERSIONS` by hand, clients of the 2026-07-28 revision get METHOD_NOT_FOUND on `server/discover` and fall back to `initialize`. Server-sent features (sampling, resources) stay out, as before |
 | ADR-55 | Offer both integrations in the store catalog `hacs/default`, with categories in the manifest and without `strings.json` | Since Home Assistant 2026.11 the Marketplace is the way people find custom integrations; the catalog needs a passing HACS action without ignored checks, and its publishing guide asks for finished `translations/` files | Each integration has its own catalog entry; `translations/en.json` is the one source of the English texts; HACS validation runs without `ignore`; until a review the integrations stay installable by link |
 | ADR-56 | Store attachments in a folder of their own below the configuration folder; a media folder only when the admin picks it | Every Home Assistant user can browse the media folder, where `<media>/frieda` put receipts and invoices of the account owner (review of the store submission) | Attachments are private by default; a media folder stays possible and the option says who sees it; existing files get a repair: move them, or keep the folder on purpose (then the option names it) |
+| ADR-57 | Rights per access token in a store of Frieda's own, on top of the options | The options apply to every client alike; one assistant should be able to sort mail while another only reads, without separate Home Assistant users | Tokens are recognised by their refresh token id; unknown tokens keep all areas (as before) unless “new tokens read-only” is on; reading is always allowed; the read-only endpoint stays read-only whatever a token may |
+| ADR-58 | Expand recurring events lazily with caps, and skip an event that cannot be read | Fuzzing showed that one broken event emptied the whole list and a rule by the second from years ago kept Home Assistant busy for minutes | At most 1000 instances and 200 000 steps per event; rules by the second or minute are not expanded; the broken event is logged and the others are listed |
+| ADR-59 | Leave TLS settings to Python and OpenSSL instead of setting ciphers or groups | Home Assistant's Python already negotiates the post-quantum hybrid `X25519MLKEM768`; own settings would freeze today's choice and could switch it off | Post-quantum where the server offers it, and future improvements arrive with Home Assistant; a test forbids own TLS settings; signatures of releases (Sigstore, ECDSA) are not post-quantum yet |
+| ADR-60 | Put a list of file hashes into the release zip and compare on start | Downloads that broke off, half updates and files of two versions mixed were invisible | A repair names changed, missing or extra code files; it finds damage, not an attacker who can write to `/config` (that is what the signed provenance is for) |
 
 ---
 
@@ -706,6 +730,11 @@ flowchart LR
 | Q37 | A user without admin rights opens the media browser | Finds no stored attachments unless an admin chose a media folder on purpose |
 | Q38 | Diagnostics are attached to a public issue | They name no person, address, folder or calendar of the account |
 | Q39 | A dashboard user without admin rights calls `friedafetch_mail.send_digest` | Refused (unauthorized); the digest with senders and subjects of unread mail stays with administrators |
+| Q40 | An MCP client whose token has only “calendar” asks for `tools/list` and calls `icloud_send_mail` | The list holds reading and calendar tools only; the call is refused with `not_permitted` and nothing is sent |
+| Q41 | The calendar holds an event with `FREQ=SECONDLY` from 2016 and one that cannot be parsed | The list answers within seconds with all other events; the broken one is logged |
+| Q42 | A mail names a link to `xn--pypal-4ve.example` | Postfach shows the link marked as a lookalike, as text, and opens it only on the user's click |
+| Q43 | After an update one file of the integration is from the old version | A repair names the file and asks to reinstall the release |
+| Q44 | Frieda connects to iCloud CalDAV | The key exchange is `X25519MLKEM768` (post-quantum hybrid) |
 
 ---
 
