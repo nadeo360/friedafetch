@@ -4,7 +4,7 @@
 
 This document describes the architecture of **Frieda** (`friedafetch`, MCP connector for iCloud) and its extension
 **Frieda Postfach** (`friedafetch_mail`, inbox automation and AI sorting). It follows the
-[arc42](https://arc42.org) template. State: Frieda 2.0.32, Frieda Postfach 1.0.51 (December 2026).
+[arc42](https://arc42.org) template. State: Frieda 2.0.32, Frieda Postfach 1.0.52 (December 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -595,9 +595,9 @@ Before the push only Ruff, Bandit and basedpyright run (seconds). `main` and the
 the zip build and, here, the tests (pytest-xdist) and the browser tests run side by side. If any of them fails, the
 script deletes the tag and the draft, so nothing is released; otherwise it publishes the draft with the notes.
 CodeQL, Scorecard and the dependency graph report findings elsewhere and never fail a run, so the release does not
-wait for them. A release takes about as long as the slowest CI job (one and a half to two minutes). CI runs pytest
-in parallel, the browser tests with more workers than cores (they mostly wait for the panel), Postfach's WebKit tests
-in two jobs, and takes Playwright's browsers from a cache.
+wait for them. A release takes about as long as the slowest CI job (Frieda just under two, Postfach just over two minutes). CI runs pytest
+in parallel, the browser tests with more workers than cores (they mostly wait for the panel), Postfach's browser tests
+in seven jobs (Chromium 2, WebKit 5), and takes Playwright's browsers from a cache.
 
 ---
 
