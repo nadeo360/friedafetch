@@ -4,7 +4,7 @@
 
 Dieses Dokument beschreibt die Architektur von **Frieda** (`friedafetch`, MCP-Connector für iCloud) und der
 Erweiterung **Frieda Postfach** (`friedafetch_mail`, Posteingangs-Automatik und KI-Sortierung) nach der Vorlage
-[arc42](https://arc42.org). Stand: Frieda 2.0.34, Frieda Postfach 1.0.55 (Dezember 2026).
+[arc42](https://arc42.org). Stand: Frieda 2.0.34, Frieda Postfach 1.0.56 (Dezember 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -776,6 +776,7 @@ flowchart LR
 | Q48 | Ein Paket wartet in einer Filiale, auf dem Handy ist die Companion-App | Eine Benachrichtigung nennt Paket, Filiale, Code und letzten Tag, mit *Abgeholt*; ein Tippen darauf markiert das Paket als abgeholt; das Panel zeigt den Code groß unter **Code** |
 | Q49 | Heute kommen zwei Pakete, eines wartet zum Abholen | Um 7:30 nennt eine Nachricht alle drei; schreibt der Versanddienst später „kommt heute“ für eines davon, kommt keine zweite Nachricht |
 | Q50 | Eine Sendungsnummer aus einem Privatverkauf wird im Panel eingetragen | Sie wird aufgenommen (Versanddienst aus der Nummer) und lässt sich rückgängig machen; kommt eine DHL-Mail mit dieser Nummer, gehört sie zu diesem Paket; mit Schlüssel folgt ihm der Live-Status von DHL |
+| Q51 | Ein Shop schreibt über Apples „E-Mail-Adresse verbergen“, und sein stilles Paket wird als angekommen vermerkt | Das Relay wird nicht als stiller Shop gelernt (es steht für viele Shops); „Keine Pakete von“ nimmt nur diese eine Relay-Adresse. Die Ausnahmen liegen eingeklappt unter einer Zeile unter der Liste; jeder Shop zeigt seinen Namen und lässt sich einzeln zurücknehmen |
 
 ---
 

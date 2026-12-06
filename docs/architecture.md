@@ -4,7 +4,7 @@
 
 This document describes the architecture of **Frieda** (`friedafetch`, MCP connector for iCloud) and its extension
 **Frieda Postfach** (`friedafetch_mail`, inbox automation and AI sorting). It follows the
-[arc42](https://arc42.org) template. State: Frieda 2.0.34, Frieda Postfach 1.0.55 (December 2026).
+[arc42](https://arc42.org) template. State: Frieda 2.0.34, Frieda Postfach 1.0.56 (December 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -753,6 +753,7 @@ flowchart LR
 | Q48 | A parcel waits at a branch and the phone has the Companion app | One notification names the parcel, the branch, the code and the last day, with *Picked up*; tapping it marks the parcel as collected; the panel shows the code large under **Code** |
 | Q49 | Two parcels come today and one waits to be picked up | At 7:30 one message lists all three; when the carrier later writes "kommt heute" for one of them, no second message comes |
 | Q50 | A tracking number from a private sale is typed into the panel | It is added (carrier from the number) and can be undone; when a DHL mail with that number arrives, it joins this parcel; with a key, DHL's live status follows it |
+| Q51 | A shop sends through Apple's “hide my email” relay, and its quiet parcel is marked as arrived | The relay is not learned as a quiet shop (it carries many shops); “never parcels from” takes only that one relay address. The exceptions fold away under one line below the list; each shop shows its name and is taken back on its own |
 
 ---
 
