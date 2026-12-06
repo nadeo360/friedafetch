@@ -42,3 +42,16 @@ def test_the_rights_fit_a_phone(open_panel, dark: bool) -> None:
     assert panel.problems == []
     assert panel.count(".acclist li.acc") == 3
     assert panel.page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1
+
+
+@pytest.mark.parametrize("phone", [False, True], ids=["desktop", "phone"])
+def test_hostile_names_stay_text(open_panel, phone: bool) -> None:
+    """Token names (chosen by whoever made the token), client names, subjects and errors: text, nothing runs."""
+    panel = open_panel("frieda", "xss=1&approvals=1", phone=phone)
+    probe = "return { ran: !!window.__xss, nodes: root.querySelectorAll('[data-xss], script, [onerror], [onload]').length };"
+    assert panel.js(probe) == {"ran": False, "nodes": 0}
+    assert "<img src=x" in panel.text(".acclist")
+    for tab in ("approvals", "activity"):
+        panel.js(f"el._layout.setOpt('tabs', 'current', '{tab}'); el._render(); await wait(400);")
+        panel.js("root.querySelectorAll('[data-action=\"audit-open\"]').forEach((b) => b.click()); await wait(200);")
+        assert panel.js(probe) == {"ran": False, "nodes": 0}, tab

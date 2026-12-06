@@ -65,6 +65,19 @@ data["friedafetch/access/list"] = { new_read_only: false, scopes: { read: 20, ma
 ] };
 const accessAnswer = () => { const a = data["friedafetch/access/list"]; return { tokens: a.tokens, new_read_only: a.new_read_only }; };
 window.__accessCalls = [];
+// Hostile text wherever a client, a mail or a token name shows up (?xss=1): shown as text, nothing runs.
+if (new URLSearchParams(location.search).get("xss")) {
+  const X = [`<img src=x onerror="window.__xss=1" data-xss>`, `"><svg onload="window.__xss=1" data-xss>`, `<script>window.__xss=1<\/script>`];
+  data["friedafetch/overview"].clients.forEach((c, i) => { c.name = X[i % 3] + c.name; c.version = X[(i + 1) % 3]; });
+  data["friedafetch/audit/list"].entries.forEach((e, i) => {
+    e.client = X[i % 3] + (e.client || "");
+    if (e.error) e.error = X[(i + 1) % 3] + e.error;
+    if (e.params?.subject) e.params.subject = X[(i + 2) % 3];
+    for (const m of e.details?.mails || []) m.subject = X[i % 3] + m.subject;
+  });
+  data["friedafetch/approvals/list"].requests.forEach((r, i) => { r.summary = X[i % 3] + r.summary; r.client = X[(i + 1) % 3]; });
+  data["friedafetch/access/list"].tokens.forEach((t, i) => { t.name = t.name && X[i % 3] + t.name; t.user = X[(i + 1) % 3]; t.client = X[(i + 2) % 3]; });
+}
 data["friedafetch/accounts"].version = "__BUILD__"; // the panel's own build: no "new version" hint
 data["friedafetch/overview"].entry_id = "e1";
 data["friedafetch/overview"].usage.last.ok = true;
