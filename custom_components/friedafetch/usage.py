@@ -101,7 +101,10 @@ class UsageStats:
         async_notify(self._hass, None, "overview")
 
     def clients(self) -> list[dict[str, Any]]:
-        items = [{"name": name, **info} for name, info in self._data["clients"].items()]
+        # clients stored by older versions have no first_seen: their last visit is the earliest known one
+        items = [
+            {"name": name, "first_seen": info.get("last_seen"), **info} for name, info in self._data["clients"].items()
+        ]
         return sorted(items, key=lambda c: c.get("last_seen") or "", reverse=True)
 
     def summary(self, entry_id: str, days: int = 14) -> dict[str, Any]:

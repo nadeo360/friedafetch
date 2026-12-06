@@ -31,6 +31,11 @@ _LOGGER = logging.getLogger(__name__)
 
 _CALENDAR_CACHE_TTL = 300
 PRODID = "-//Home Assistant//Frieda//EN"
+# Expanding a recurring event: at most this many instances in the window, and this many steps from its start (a rule
+# by the second or minute from years ago would otherwise keep Home Assistant busy for minutes)
+MAX_INSTANCES = 1000
+MAX_STEPS = 200_000
+TOO_FINE = ("FREQ=SECONDLY", "FREQ=MINUTELY")
 
 
 class CalendarError(Exception):
@@ -196,7 +201,7 @@ class ICloudCalDav:
                 _LOGGER.warning("Calendar %s query failed: %s", cal.name, err)
                 continue
             for record in records:
-                results.extend(self._expand(record, cal, start, end))
+                results.extend(self._expand_safely(record, cal, start, end))
         if query:
             q = query.lower()
             results = [
@@ -503,6 +508,16 @@ class ICloudCalDav:
         result["_sort"] = sort_key
         return result
 
+    def _expand_safely(
+        self, record: EventRecord, cal: CalendarInfo, start: datetime, end: datetime
+    ) -> list[dict[str, Any]]:
+        """One broken event (a duration as its start, dates and times mixed, ...) is left out, not the whole list."""
+        try:
+            return self._expand(record, cal, start, end)
+        except Exception as err:  # noqa: BLE001 - the server's data, not ours: skip it and say so in the log
+            _LOGGER.warning("Skipping an unreadable event at %s in %s: %s", record.href, cal.name, err)
+            return []
+
     def _expand(self, record: EventRecord, cal: CalendarInfo, start: datetime, end: datetime) -> list[dict[str, Any]]:
         """Expand a VEVENT resource into instances overlapping [start, end)."""
         events = list(record.calendar.walk("VEVENT"))
@@ -549,6 +564,10 @@ class ICloudCalDav:
         all_day = not isinstance(m_start, datetime)
         dtstart = to_datetime(m_start, self._tz)
         rule_text = master["RRULE"].to_ical().decode()
+        if any(f in rule_text.upper() for f in TOO_FINE):  # no calendar app makes these: shown once, not expanded
+            _LOGGER.debug("Not expanding a rule by the second or minute: %s", rule_text)
+            out.append(self._event_dict(master, cal))
+            return out
         try:
             ruleset = du_rrule.rruleset()
             ruleset.rrule(du_rrule.rrulestr(rule_text, dtstart=dtstart))
@@ -572,9 +591,13 @@ class ICloudCalDav:
                 ruleset.rdate(to_datetime(dt.dt, self._tz))
         window_start = start - duration if duration > timedelta(0) else start - timedelta(days=1)
         count = 0
-        for occ in ruleset.between(window_start, end, inc=True):
+        for step, occ in enumerate(ruleset):  # lazily: between() would build the whole list first
+            if step >= MAX_STEPS or occ > end:
+                break
+            if occ < window_start:
+                continue
             count += 1
-            if count > 1000:
+            if count > MAX_INSTANCES:
                 break
             key = self._key(occ.date() if all_day else occ)
             if key in overrides:
