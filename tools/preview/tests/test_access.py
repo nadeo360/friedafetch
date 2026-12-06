@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+CLAUDE = "tok-claude-0001"  # the mock's token id, not a secret
+
 
 def test_the_rights_of_each_token(open_panel) -> None:
     panel = open_panel("frieda")
@@ -16,18 +18,16 @@ def test_the_rights_of_each_token(open_panel) -> None:
     assert rows[2][0] == "Gelöschtes Token"
     # taking sending away from Claude
     # by keyboard (Safari does not focus a checkbox on a mouse click)
-    panel.js("root.querySelector('input[data-token=\"tok-claude-0001\"][data-scope=\"send\"]').focus();")
+    panel.js('root.querySelector(\'input[data-token="tok-claude-0001"][data-scope="send"]\').focus();')
     panel.page.keyboard.press("Space")
     panel.js("await wait(400);")
     call = panel.js("return window.__accessCalls.at(-1);")
-    assert call["token_id"] == "tok-claude-0001" and "send" not in call["scopes"] and "delete" in call["scopes"]
+    assert call["token_id"] == CLAUDE and "send" not in call["scopes"] and "delete" in call["scopes"]
     assert panel.text(".acclist li.acc:first-child .badge") == "Eingeschränkt"
     focus = panel.js("return [root.activeElement?.dataset.token, root.activeElement?.dataset.scope];")
     assert focus == ["tok-claude-0001", "send"]  # focus kept after the redraw
     # all on again: no limit (null), as for a token never limited
-    panel.js(
-        "root.querySelector('input[data-token=\"tok-claude-0001\"][data-scope=\"send\"]').click(); await wait(400);"
-    )
+    panel.js('root.querySelector(\'input[data-token="tok-claude-0001"][data-scope="send"]\').click(); await wait(400);')
     assert panel.js("return window.__accessCalls.at(-1).scopes;") is None
     # new tokens read-only, and a deleted token forgotten
     panel.js("root.querySelector('#acc-new-ro').click(); await wait(400);")
