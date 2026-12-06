@@ -4,7 +4,7 @@
 
 Dieses Dokument beschreibt die Architektur von **Frieda** (`friedafetch`, MCP-Connector für iCloud) und der
 Erweiterung **Frieda Postfach** (`friedafetch_mail`, Posteingangs-Automatik und KI-Sortierung) nach der Vorlage
-[arc42](https://arc42.org). Stand: Frieda 2.0.30, Frieda Postfach 1.0.49 (Dezember 2026).
+[arc42](https://arc42.org). Stand: Frieda 2.0.31, Frieda Postfach 1.0.50 (Dezember 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -612,6 +612,12 @@ legt das Release aus zweisprachigen Notizen an und prüft das Zip gegen den geta
 fünf Minuten nach dem Ende seines letzten Jobs noch als laufend zeigt, zählt nach seinen Jobs; bricht das Skript
 beim Warten trotzdem ab, schließt `--resume` dieselbe Version ab (Tag fehlt, `main` auf dem gepushten Commit, erneut
 CI, Release, Zip-Prüfung).
+
+Die Prüfungen vor dem Push laufen nebeneinander (Ruff, Bandit, basedpyright und pytest mit pytest-xdist) und dauern
+etwa eine halbe Minute; die Browsertests laufen hier, während die CI läuft, denn beide dauern etwa gleich lang. Ein
+Release dauert damit etwa so lange wie die CI (zwei bis drei Minuten) statt der Summe aller Schritte. Auch die CI
+führt pytest und die Browsertests parallel aus (die Browsertests mit mehr Workern als Kernen, denn sie warten
+meist auf das Panel).
 
 ---
 

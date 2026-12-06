@@ -52,7 +52,7 @@ jobs:
       - name: The minimum is the one hacs.json allows
         if: matrix.ha == 'minimum'
         run: python -c "import json, homeassistant.const as c; m = json.load(open('hacs.json'))['homeassistant']; assert c.__version__ == m, (c.__version__, m)"
-      - run: pytest -q --timeout=120 --cov=custom_components/friedafetch --cov-branch --cov-report=term-missing:skip-covered --cov-report=json
+      - run: pytest -q -n auto --timeout=120 --cov=custom_components/friedafetch --cov-branch --cov-report=term-missing:skip-covered --cov-report=json
       # lines and branches must not fall below the floors in pyproject.toml ([tool.coverage_gate])
       - run: python scripts/coverage_gate.py coverage.json
 

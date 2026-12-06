@@ -4,7 +4,7 @@
 
 This document describes the architecture of **Frieda** (`friedafetch`, MCP connector for iCloud) and its extension
 **Frieda Postfach** (`friedafetch_mail`, inbox automation and AI sorting). It follows the
-[arc42](https://arc42.org) template. State: Frieda 2.0.30, Frieda Postfach 1.0.49 (December 2026).
+[arc42](https://arc42.org) template. State: Frieda 2.0.31, Frieda Postfach 1.0.50 (December 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -590,6 +590,11 @@ workflow of the pushed commit (GitHub's own Dependabot jobs excepted), creates t
 checks the zip against the tagged source. A run GitHub still shows as running five minutes after its last job
 finished counts by its jobs; if the script stops while waiting anyway, `--resume` finishes the same version
 (tag absent, `main` at the pushed commit, CI again, release, zip check).
+
+The checks before the push run side by side (Ruff, Bandit, basedpyright and pytest with pytest-xdist) and take about
+half a minute; the browser tests run here while CI runs, since both take about as long. A release takes about as long
+as CI (two to three minutes) instead of the sum of all steps. CI runs pytest and the browser tests in parallel too
+(the browser tests with more workers than cores, since they mostly wait for the panel).
 
 ---
 
