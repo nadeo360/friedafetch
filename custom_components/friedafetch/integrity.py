@@ -50,6 +50,13 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _could_run(name: str) -> bool:
+    """Code Python or the browser would load: hidden files (macOS copies leave `._name.py` next to each file when
+    copied over a network share) and caches are never imported."""
+    parts = name.split("/")
+    return name.endswith(CODE_SUFFIXES) and "__pycache__" not in parts and not any(p.startswith(".") for p in parts)
+
+
 def check_folder(folder: Path) -> IntegrityResult | None:
     """Compare a folder with its integrity.json; None when there is no list (nothing to compare)."""
     listing = folder / LIST_NAME
@@ -65,9 +72,9 @@ def check_folder(folder: Path) -> IntegrityResult | None:
         elif _sha256(path) != expected:
             result.changed.append(name)
     for path in sorted(folder.rglob("*")):
-        if "__pycache__" in path.parts or not path.is_file() or path.suffix not in CODE_SUFFIXES:
-            continue
         name = path.relative_to(folder).as_posix()
+        if not _could_run(name) or not path.is_file():
+            continue
         if name not in files:
             result.extra.append(name)
     return result

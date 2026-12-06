@@ -45,6 +45,18 @@ def test_changed_missing_and_extra_code_files_are_found(tmp_path: Path) -> None:
     assert (result.changed, result.missing, result.extra) == (["__init__.py"], ["frontend/panel.js"], ["sneaky.py"])
 
 
+def test_hidden_copies_from_a_mac_are_not_code(tmp_path: Path) -> None:
+    """Copying over a network share from macOS leaves `._name.py` next to each file; Python never imports them."""
+    folder = _release(tmp_path)
+    (folder / "._.__init__.py").write_bytes(b"\0\5\26\7")
+    (folder / "._init__.py").write_bytes(b"\0\5\26\7")
+    (folder / "frontend" / "._panel.js").write_bytes(b"\0\5\26\7")
+    (folder / ".hidden").mkdir()
+    (folder / ".hidden" / "x.py").write_text("x = 1\n", encoding="utf-8")
+    result = check_folder(folder)
+    assert result is not None and result.problems == []
+
+
 def test_without_a_list_nothing_is_checked(tmp_path: Path) -> None:
     folder = _release(tmp_path)
     (folder / "integrity.json").unlink()
