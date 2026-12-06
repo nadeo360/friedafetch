@@ -4,7 +4,7 @@
 
 Dieses Dokument beschreibt die Architektur von **Frieda** (`friedafetch`, MCP-Connector für iCloud) und der
 Erweiterung **Frieda Postfach** (`friedafetch_mail`, Posteingangs-Automatik und KI-Sortierung) nach der Vorlage
-[arc42](https://arc42.org). Stand: Frieda 2.0.28, Frieda Postfach 1.0.46 (November 2026).
+[arc42](https://arc42.org). Stand: Frieda 2.0.28, Frieda Postfach 1.0.47 (Dezember 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -725,6 +725,7 @@ flowchart LR
 | Q36 | Home Assistant wird vor Frieda aktualisiert, und Frieda lädt dort nicht mehr | Frieda Postfach zeigt eine Reparatur mit der Lösung (Frieda aktualisieren, neu starten) statt eines Tracebacks; sie verschwindet danach von selbst |
 | Q37 | Ein Nutzer ohne Admin-Rechte öffnet den Medienbrowser | Findet keine gespeicherten Anhänge, außer ein Admin hat bewusst einen Medienordner gewählt |
 | Q38 | Diagnosedaten hängen an einem öffentlichen Issue | Sie nennen keine Person, Adresse, keinen Ordner und keinen Kalender des Kontos |
+| Q39 | Ein Dashboard-Nutzer ohne Adminrechte ruft `friedafetch_mail.send_digest` auf | Abgelehnt (nicht berechtigt); der Überblick mit Absendern und Betreffzeilen ungelesener Mails bleibt bei Administratoren |
 
 ---
 

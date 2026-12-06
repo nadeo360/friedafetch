@@ -20,15 +20,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       # deliberately not hash-pinned: this run is about what is new; it holds no secrets and only reads the repository
       - name: Install the newest release over the test plugin
+        # the test plugin pins what the Home Assistant it was built for pins (SQLAlchemy, Pillow, ...): the newest
+        # release's own pins win, or the resolver finds no solution between two releases of the test plugin
+        env:
+          PINS: |
+            import json, re, sys
+            info = json.load(sys.stdin)["info"]
+            print("homeassistant==" + info["version"])
+            for req in info["requires_dist"] or []:
+                if ";" not in req and re.fullmatch(r"[A-Za-z0-9_.\-\[\]]+==[^,\s]+", req.replace(" ", "")):
+                    print(req.replace(" ", ""))
         run: |
           curl -fsS https://pypi.org/pypi/homeassistant/json \
-            | python -c "import json, sys; print('homeassistant==' + json.load(sys.stdin)['info']['version'])" > newest.txt
+            | python -c "$PINS" > newest.txt
           cat newest.txt
           uv pip install --system --override newest.txt -r requirements/ha-next/test.in
       - run: python -m pytest -q --timeout=120 -p tests.newest_ha tests
