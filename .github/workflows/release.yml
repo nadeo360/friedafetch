@@ -43,6 +43,8 @@ jobs:
         run: |
           cd custom_components/friedafetch
           find . -name "__pycache__" -prune -exec rm -rf {} +
+          # integrity.json: the SHA-256 of every file, checked by the integration on start (integrity.py)
+          python ../../scripts/integrity_list.py . > integrity.json
           zip -r -X ../../friedafetch.zip . -x "*.pyc"
           cd ../..
           sha256sum friedafetch.zip | tee friedafetch.zip.sha256

@@ -157,6 +157,10 @@
           }
         }
       }
+    },
+    "files_changed": {
+      "title": "Dateien von Frieda weichen von Release {version} ab",
+      "description": "{count} Datei(en) dieser Integration sind nicht die von Release {version}: {files}\n\nDas passiert, wenn ein Download abgebrochen ist, ein Update nur halb ankam oder Dateien zweier Versionen vermischt wurden. Installiere das Release erneut (oder spiele sein ZIP noch einmal ein) und starte Home Assistant neu. Hast du Dateien absichtlich geändert, kannst du das ignorieren."
     }
   }
 }

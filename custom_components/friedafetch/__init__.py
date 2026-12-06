@@ -68,6 +68,7 @@ from .dav import DavAuthError, DavClient, DavError
 from .frontend import async_remove_frontend, async_setup_frontend
 from .guard import Guard
 from .install_check import async_check_install
+from .integrity import async_check_integrity
 from .live import async_notify
 from .llm_api import ICloudClients, ICloudLLMAPI
 from .mail import ICloudMail
@@ -96,6 +97,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_check_install(hass)
     except Exception as err:  # noqa: BLE001 - the check must never block the setup
         _LOGGER.debug("Install location check failed: %s", err)
+    try:
+        await async_check_integrity(hass)
+    except Exception as err:  # noqa: BLE001 - the check must never block the setup
+        _LOGGER.debug("Integrity check failed: %s", err)
     return True
 
 

@@ -293,8 +293,16 @@ def verify_assets(tag: str, domain: str, version: str) -> None:
         if json.loads(zf.read("manifest.json"))["version"] != version:
             raise ReleaseError(f"the zip's manifest.json is not version {version}")
         source = {p.removeprefix(prefix) for p in tracked}
-        if names != source:
-            raise ReleaseError(f"zip and tag differ in files: {sorted(names ^ source)[:10]}")
+        if names != source | {"integrity.json"}:
+            raise ReleaseError(f"zip and tag differ in files: {sorted(names ^ (source | {'integrity.json'}))[:10]}")
+        # the list the integration checks itself against on start: every file, with its SHA-256 and the version
+        listing = json.loads(zf.read("integrity.json"))
+        if listing.get("version") != version or set(listing.get("files") or {}) != source:
+            raise ReleaseError("the zip's integrity.json does not list the release's files")
+        for name, digest in listing["files"].items():
+            if hashlib.sha256(zf.read(name)).hexdigest() != digest:
+                raise ReleaseError(f"integrity.json has a wrong checksum for {name}")
+        names.discard("integrity.json")
         for name in sorted(names):
             blob = subprocess.run(  # noqa: S603 - git with fixed arguments
                 ["git", "show", f"{tag}:{prefix}{name}"],  # noqa: S607
