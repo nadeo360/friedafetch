@@ -21,9 +21,16 @@ Only the latest release is supported. Older versions do not receive fixes.
 - **Connections:** the integration only talks to Apple endpoints (`caldav.icloud.com`, `contacts.icloud.com`,
   `imap.mail.me.com`, `smtp.mail.me.com` and their partitions `pXX-*.icloud.com`), always over TLS with the
   certificate store managed by Home Assistant. There is no telemetry and no third-party service.
+- **Post-quantum key exchange:** Home Assistant's Python (OpenSSL 3.5 and newer) offers the hybrid key exchange
+  `X25519MLKEM768`; iCloud's CalDAV and CardDAV servers take it, so calendar and contact traffic recorded today cannot
+  be decrypted later by a quantum computer. iCloud's mail servers (IMAP, SMTP) offer only X25519 so far; they get the
+  hybrid exchange as soon as Apple offers it, because no code here narrows what TLS offers (checked by a test).
 - **Access to the tools:** the built-in MCP endpoint `/api/friedafetch` requires a Home Assistant access token
   (Bearer). The LLM API is only offered to the assistants/MCP servers an admin explicitly enables. The rules panel in
   the sidebar and its WebSocket commands are restricted to admin users.
+- **Rights per access token:** every Home Assistant token that uses the endpoint gets areas (organise mail, send,
+  calendar, contacts, notes, delete; reading always). A client only sees and can only call the tools of its areas;
+  the token is what counts, not the name a client announces. New tokens can start read-only.
 - **Limiting the blast radius:** options allow switching off tool groups, enabling a read-only mode and forbidding
   sending e-mails and deleting separately. Hourly quotas, a recipient policy (contacts/allowlist), protected
   calendars and mailboxes and hidden mailboxes further bound what a connected client can do; every writing call is
@@ -64,6 +71,12 @@ Every commit and pull request automatically runs:
   non-applicable findings are excluded in the workflow with a justification (currently CVE-2026-59951: it concerns
   stateful MCP sessions only, this integration's endpoint is stateless),
 - **hassfest** and **HACS validation**,
+- **a coverage gate** (lines and branches) for the total and, higher, for the files that write, delete or check
+  rights,
+- **static checks of the panels** for what a Content Security Policy would forbid (`eval`, `new Function`,
+  `document.write`, timers with code as text, `javascript:` addresses; new windows only for http(s)) and browser
+  tests with hostile names and subjects in every view,
+- **structured fuzzing** of MIME trees, attachment names, server XML (entities) and calendar data,
 - **Dependabot** for Python dependencies and GitHub Actions; security alerts are enabled for the repository.
 
 ## Threat model (summary)
@@ -85,6 +98,14 @@ Release assets are built by GitHub Actions and carry a signed build provenance a
 ```bash
 gh attestation verify friedafetch.zip --repo nadeo360/friedafetch
 ```
+
+Or in one step (checksum, signed provenance for exactly this tag and this workflow, version):
+`scripts/verify_release.sh v2.0.29`.
+
+Every release zip contains `integrity.json`, the SHA-256 of each file. On start Frieda compares its folder with it
+and raises a repair issue for changed, missing or extra code files (a broken download, a half update, mixed
+versions). It finds damage and mix-ups; against someone who can write to `/config` the signature check above is what
+counts.
 
 The signature also comes with the release: `friedafetch.zip.sigstore.json` (Sigstore bundle, for offline checks with
 `gh attestation verify friedafetch.zip --repo nadeo360/friedafetch --bundle friedafetch.zip.sigstore.json`) and
@@ -115,9 +136,17 @@ Es wird jeweils das neueste Release unterstützt. Ältere Versionen erhalten kei
 - **Zugangsdaten:** Es wird ausschließlich ein *anwendungsspezifisches Passwort* der Apple-ID verwendet, das jederzeit
   unter appleid.apple.com widerrufen werden kann. Das Passwort liegt im Config-Entry von Home Assistant
   (`.storage/core.config_entries`, nur für den HA-Prozess lesbar) und wird in Diagnosedaten geschwärzt.
+- **Post-Quanten-Schlüsseltausch:** Pythons OpenSSL in Home Assistant (ab 3.5) bietet den hybriden Schlüsseltausch
+  `X25519MLKEM768` an; iClouds CalDAV- und CardDAV-Server nehmen ihn, heute mitgeschnittener Kalender- und
+  Kontaktverkehr lässt sich also auch später mit einem Quantenrechner nicht entschlüsseln. iClouds Mailserver (IMAP,
+  SMTP) bieten bisher nur X25519; sie bekommen den hybriden Tausch, sobald Apple ihn anbietet, denn kein Code hier
+  schränkt ein, was TLS anbietet (ein Test prüft das).
 - **Verbindungen:** Die Integration spricht nur Apple-Endpunkte an (`caldav.icloud.com`, `contacts.icloud.com`,
   `imap.mail.me.com`, `smtp.mail.me.com` und deren Partitionen `pXX-*.icloud.com`), immer über TLS mit dem von
   Home Assistant verwalteten Zertifikatsspeicher. Es gibt keine Telemetrie und keine Dritt-Dienste.
+- **Rechte pro Zugangstoken:** Jedes Home-Assistant-Token, das den Endpunkt nutzt, bekommt Bereiche (Mail ordnen,
+  senden, Kalender, Kontakte, Notizen, löschen; lesen immer). Ein Client sieht und nutzt nur die Werkzeuge seiner
+  Bereiche; es zählt das Token, nicht der Name, den ein Client angibt. Neue Tokens können zunächst nur lesen.
 - **Zugriff auf die Tools:** Der eigene MCP-Endpunkt `/api/friedafetch` verlangt einen Home-Assistant-Zugriffstoken
   (Bearer). Die LLM-API wird nur den Assistenten/MCP-Servern angeboten, die der Admin ausdrücklich dafür freischaltet.
   Das Regel-Panel in der Seitenleiste und die zugehörigen WebSocket-Befehle sind Admin-Benutzern vorbehalten.
@@ -159,6 +188,12 @@ Jeder Commit und jeder Pull Request durchläuft automatisch:
   zutreffende Meldungen werden im Workflow mit Begründung ausgenommen (derzeit CVE-2026-59951: betrifft nur
   zustandsbehaftete MCP-Sitzungen, der Endpunkt dieser Integration arbeitet zustandslos),
 - **hassfest** und **HACS-Validierung**,
+- **ein Coverage-Gate** (Zeilen und Verzweigungen) für das Ganze und, höher, für die Dateien, die schreiben, löschen
+  oder Rechte prüfen,
+- **statische Prüfungen der Panels** auf das, was eine Content Security Policy verbieten würde (`eval`,
+  `new Function`, `document.write`, Timer mit Code als Text, `javascript:`-Adressen; neue Fenster nur für http(s)),
+  dazu Browsertests mit feindlichen Namen und Betreffzeilen in jeder Ansicht,
+- **strukturiertes Fuzzing** von MIME-Bäumen, Anhangsnamen, Server-XML (Entitäten) und Kalenderdaten,
 - **Dependabot** für Python-Abhängigkeiten und GitHub Actions; Sicherheitswarnungen sind für das Repository aktiviert.
 
 ## Bedrohungsmodell (Kurzfassung)
@@ -183,5 +218,13 @@ gh attestation verify friedafetch.zip --repo nadeo360/friedafetch
 
 Die Signatur liegt auch am Release: `friedafetch.zip.sigstore.json` (Sigstore-Bundle, für die Prüfung ohne Netz mit
 `--bundle friedafetch.zip.sigstore.json`) und `friedafetch.zip.intoto.jsonl` (die SLSA-Provenance).
+
+In einem Schritt (Prüfsumme, signierte Herkunft für genau diesen Tag und Workflow, Version):
+`scripts/verify_release.sh v2.0.29`.
+
+Jedes Release-ZIP enthält `integrity.json` mit der SHA-256 jeder Datei. Beim Start vergleicht Frieda ihren Ordner
+damit und meldet geänderte, fehlende oder zusätzliche Code-Dateien als Reparatur (abgebrochener Download, halbes
+Update, vermischte Versionen). Das findet Schäden und Verwechslungen; gegen jemanden mit Schreibzugriff auf
+`/config` zählt die Signaturprüfung oben.
 
 Jedem Release liegt eine CycloneDX-SBOM (`sbom.cdx.json`) der Laufzeitabhängigkeiten bei.
