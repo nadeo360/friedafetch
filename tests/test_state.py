@@ -215,6 +215,26 @@ async def test_broken_connection_is_replaced_at_once() -> None:
     await mail.async_close()
 
 
+async def test_closing_does_not_wait_for_dead_connections() -> None:
+    """A connection broken off gets no logout, and a logout that hangs is cut when Frieda closes (unload, restart)."""
+    mail = _mail()
+    broken = SimpleNamespace(get_state=lambda: "SELECTED", logout=AsyncMock(), protocol=_open(True))
+    mail._client = broken  # noqa: SLF001
+    mail._discard()  # noqa: SLF001
+    assert not mail._closing  # noqa: SLF001
+    broken.logout.assert_not_awaited()
+
+    async def hangs():
+        await asyncio.Event().wait()
+
+    mail._client = SimpleNamespace(get_state=lambda: "SELECTED", logout=hangs, protocol=_open())  # noqa: SLF001
+    mail._discard()  # noqa: SLF001
+    started = time.monotonic()
+    await mail.async_close()
+    assert time.monotonic() - started < 2
+    assert not mail._closing  # noqa: SLF001
+
+
 async def test_command_timeout_reconnects_once() -> None:
     """aioimaplib's command timeout is no aioimaplib.Error: it is retried on a new connection like the others."""
     mail = _mail()

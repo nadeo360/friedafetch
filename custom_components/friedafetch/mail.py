@@ -32,6 +32,7 @@ _LITERAL_RE = re.compile(rb"\{(\d+)\}\s*$")
 _LIST_RE = re.compile(rb'^\((?P<flags>[^)]*)\)\s+(?P<delim>"[^"]*"|NIL)\s+(?P<name>.+)$')
 _IDLE_RECONNECT_AFTER = 8 * 60
 _KEEP_UNTIL = 25 * 60  # an idle connection up to this age is checked with NOOP instead of logging in again
+_CLOSE_GRACE = 1.0  # seconds async_close waits for background logouts
 # "VANISHED (EARLIER) 41,43:45" – aioimaplib hands it on without the word VANISHED
 _VANISHED_RE = re.compile(r"^(?:\*\s*)?(?:VANISHED\s+)?\(EARLIER\)\s+([\d:,]+)\s*$", re.IGNORECASE)
 _DEFAULT_WINDOW = 500  # messages inspected when filtering client-side
@@ -522,6 +523,10 @@ class ICloudMail:
         client, self._client, self._selected = self._client, None, None
         if client is None:
             return
+        protocol = getattr(client, "protocol", None)
+        transport = getattr(protocol, "transport", None)
+        if transport is None or transport.is_closing():
+            return  # broken off already: nobody is left to say goodbye to, a logout would only wait for its timeout
         task = asyncio.get_running_loop().create_task(self._quiet_logout(client))
         self._closing.add(task)
         task.add_done_callback(self._closing.discard)
@@ -546,7 +551,12 @@ class ICloudMail:
         async with self._lock:
             await self._drop()
         if self._closing:
-            await asyncio.gather(*self._closing, return_exceptions=True)
+            # logouts of idle connections: a moment for a polite goodbye, then they are cut (a dead connection would
+            # hold an unload or a restart for the full logout timeout)
+            _, late = await asyncio.wait(self._closing, timeout=_CLOSE_GRACE)
+            for task in late:
+                task.cancel()
+            await asyncio.gather(*late, return_exceptions=True)
 
     async def async_test_login(self) -> None:
         """Validate the credentials (used by the config flow)."""

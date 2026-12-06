@@ -13,11 +13,12 @@ and never releases what CI has not passed:
  1. dev is clean and contains everything of origin/main (merged Dependabot pull requests), the tag is new;
  2. the manifest gets the version (one commit "Version X" on dev, if needed);
  3. what CI runs, run here first (not with --skip-tests), on the commit to be released next to the other
-    repository's origin/main – exactly what CI will see: ruff, the tests (with the IMAP tests where Dovecot is
-    installed), bandit, the type check and the browser tests, in environments with the pinned versions of the
+    repository's origin/main – exactly what CI will see: ruff, the tests (in parallel, with the IMAP tests where
+    Dovecot is installed), bandit and the type check side by side, in environments with the pinned versions of the
     requirement locks (built once in ~/.cache/friedafetch-release, again when a lock changes);
  4. main takes dev by fast-forward and is pushed; the remote is checked to have exactly that commit;
- 5. every CI run of that commit has to succeed;
+ 5. every CI run of that commit has to succeed, and the browser tests, which run here meanwhile (they take as long
+    as CI, so they do not wait for each other);
  6. the release is created with the notes (German, then English after a line "---");
  7. the zip the release workflow attaches is downloaded: its checksum, its version and every file are compared with
     the tagged source;
@@ -41,12 +42,15 @@ import sys
 import tempfile
 import time
 import zipfile
+from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
 CI_TIMEOUT = 45 * 60  # seconds
 ASSET_TIMEOUT = 20 * 60
-POLL = 20
+POLL = 10
 STUCK = 5 * 60  # a run whose jobs all finished and that has not changed for so long counts by its jobs
 OK = {"success", "skipped", "neutral"}
 CACHE = Path.home() / ".cache" / "friedafetch-release"
@@ -109,8 +113,9 @@ def ci_env(name: str, locks: list[Path], *, browsers: bool = False) -> Path:
     return python
 
 
-def ci_checks(root: Path, domain: str) -> None:
-    """What CI runs, on HEAD next to the other repository's origin/main, in throwaway worktrees."""
+@contextmanager
+def worktrees(root: Path, domain: str) -> Iterator[tuple[Path, Path, str]]:
+    """HEAD and the other repository's origin/main in throwaway worktrees: exactly what CI checks out."""
     other_name, other_env = OTHER[domain]
     other = Path(os.environ.get(other_env) or root.parent / other_name)
     run("git", "-C", other, "fetch", "-q", "origin")
@@ -118,8 +123,10 @@ def ci_checks(root: Path, domain: str) -> None:
     here, there = tmp / "self", tmp / "other"
     run("git", "worktree", "add", "-q", "--detach", here, "HEAD", cwd=root)
     run("git", "-C", other, "worktree", "add", "-q", "--detach", there, "origin/main")
+    if domain == "friedafetch_mail":  # CI links Frieda in the same way
+        (here / "custom_components" / "friedafetch").symlink_to(there / "custom_components" / "friedafetch")
     try:
-        _checks(here, there, domain, other_env)
+        yield here, there, other_env
     except ReleaseError as err:
         raise ReleaseError(
             f"{err}\n\nChecked next to {other_name} at origin/main, as CI will. If this change needs something of "
@@ -131,29 +138,54 @@ def ci_checks(root: Path, domain: str) -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _checks(here: Path, there: Path, domain: str, other_env: str) -> None:
-    """ruff, the tests, bandit, the type check and the browser tests in the worktree of the commit to release."""
-    if domain == "friedafetch_mail":  # CI links Frieda in the same way
-        (here / "custom_components" / "friedafetch").symlink_to(there / "custom_components" / "friedafetch")
+def _together(*commands: tuple) -> None:
+    """Commands side by side (each a tuple of run's arguments and keywords); the first failure stops the release."""
+    with ThreadPoolExecutor(max_workers=len(commands)) as pool:
+        futures = [pool.submit(run, *args, **kwargs) for args, kwargs in commands]
+        errors = [f.exception() for f in futures if f.exception()]
+    if errors:
+        raise errors[0]  # type: ignore[misc]
+
+
+def fast_checks(here: Path) -> None:
+    """ruff, bandit, the type check and the tests (in parallel) side by side, in the worktree of the commit."""
     reqs = here / "requirements"
+    domain = integration(here)[0]
     python = ci_env(f"{domain}-ci", [reqs / "test.txt", reqs / "types.txt", reqs / "lint.txt", reqs / "bandit.txt"])
-    run(python, "-m", "ruff", "check", ".", cwd=here)
-    run(python, "-m", "ruff", "format", "--check", ".", cwd=here)
     dovecot = shutil.which("dovecot") or next((d for d in DOVECOT if Path(d).exists()), None)
     if (here / "tests_imap").exists() and not dovecot:
         print("  ! no Dovecot here: the IMAP tests are skipped locally (CI runs them)", flush=True)
     env = {"IMAP_TESTS_REQUIRED": "1"} if dovecot and (here / "tests_imap").exists() else None
-    run(python, "-m", "pytest", "-q", "-p", "no:cacheprovider", capture=False, cwd=here, env=env)
+    started = time.monotonic()
+    commands: list[tuple] = [
+        ((python, "-m", "ruff", "check", "."), {"cwd": here}),
+        ((python, "-m", "ruff", "format", "--check", "."), {"cwd": here}),
+        ((python, "-m", "pytest", "-q", "-n", "auto", "-p", "no:cacheprovider"), {"cwd": here, "env": env}),
+    ]
     if (reqs / "bandit.txt").exists():
-        run(python, "-m", "bandit", "-q", "-r", "custom_components", "-c", "pyproject.toml", cwd=here)
+        commands.append(
+            ((python, "-m", "bandit", "-q", "-r", "custom_components", "-c", "pyproject.toml"), {"cwd": here})
+        )
     if (reqs / "types.txt").exists():
-        run(python.parent / "basedpyright", "--pythonpath", python, capture=False, cwd=here)
+        commands.append(((python.parent / "basedpyright", "--pythonpath", python), {"cwd": here}))
+    _together(*commands)
+    print(f"  checks and tests passed ({time.monotonic() - started:.0f} s)", flush=True)
+
+
+def browser_checks(here: Path, there: Path, other_env: str) -> None:
+    """The panel tests in both engines (Playwright), next to the other repository as CI has it."""
     preview = here / "tools" / "preview"
-    if (preview / "tests").exists():
-        ui_lock = reqs / "ui.txt" if (reqs / "ui.txt").exists() else there / "requirements" / "ui.txt"
-        ui = ci_env("ui", [ui_lock], browsers=True)
-        browsers = ["--browser", "chromium", "--browser", "webkit"]
-        run(ui, "-m", "pytest", "-q", "-n", "auto", *browsers, capture=False, cwd=preview, env={other_env: str(there)})
+    if not (preview / "tests").exists():
+        return
+    reqs = here / "requirements"
+    ui_lock = reqs / "ui.txt" if (reqs / "ui.txt").exists() else there / "requirements" / "ui.txt"
+    ui = ci_env("ui", [ui_lock], browsers=True)
+    started = time.monotonic()
+    # the tests mostly wait for the panel, not for the processor: more workers than cores
+    workers = str(min(12, 2 * (os.cpu_count() or 4)))
+    browsers = ["--browser", "chromium", "--browser", "webkit"]
+    run(ui, "-m", "pytest", "-q", "-n", workers, *browsers, cwd=preview, env={other_env: str(there)})
+    print(f"  browser tests passed ({time.monotonic() - started:.0f} s)", flush=True)
 
 
 def gh() -> str:
@@ -376,29 +408,43 @@ def release(version: str, notes: Path, *, dry_run: bool, skip_tests: bool) -> No
             run("git", "commit", "-q", "-m", f"Version {version}")
 
     print("3. what CI runs, here first", flush=True)
-    if skip_tests:
-        print("  (skipped)", flush=True)
-    else:
-        ci_checks(root, domain)
+    with worktrees(root, domain) as (here, there, other_env):
+        if skip_tests:
+            print("  (skipped)", flush=True)
+        else:
+            fast_checks(here)
+        if dry_run:
+            if not skip_tests:
+                browser_checks(here, there, other_env)
+            print(
+                f"Dry run done: {title(manifest, version)} would be released from {run('git', 'rev-parse', 'HEAD')[:7]}."
+            )
+            return
 
-    if dry_run:
-        print(f"Dry run done: {title(manifest, version)} would be released from {run('git', 'rev-parse', 'HEAD')[:7]}.")
-        return
+        print("4. main and push", flush=True)
+        run("git", "switch", "-q", "main")
+        try:
+            run("git", "merge", "-q", "--ff-only", "origin/main")
+            run("git", "merge", "-q", "--ff-only", "dev")
+            sha = run("git", "rev-parse", "HEAD")
+            run("git", "push", "origin", "main")
+            remote = run("git", "ls-remote", "origin", "refs/heads/main").split()[0]
+            if remote != sha:
+                raise ReleaseError(f"origin/main is {remote[:7]}, not the pushed {sha[:7]}")
 
-    print("4. main and push", flush=True)
-    run("git", "switch", "-q", "main")
+            print("5. CI, and the browser tests here meanwhile", flush=True)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                browsers: Future | None = None if skip_tests else pool.submit(browser_checks, here, there, other_env)
+                try:
+                    wait_for_ci(sha)
+                finally:
+                    if browsers is not None and (err := browsers.exception()):
+                        raise ReleaseError(f"{err}\n\nThe browser tests failed here – nothing was released") from err
+        except BaseException:
+            run("git", "switch", "-q", "dev")
+            raise
+
     try:
-        run("git", "merge", "-q", "--ff-only", "origin/main")
-        run("git", "merge", "-q", "--ff-only", "dev")
-        sha = run("git", "rev-parse", "HEAD")
-        run("git", "push", "origin", "main")
-        remote = run("git", "ls-remote", "origin", "refs/heads/main").split()[0]
-        if remote != sha:
-            raise ReleaseError(f"origin/main is {remote[:7]}, not the pushed {sha[:7]}")
-
-        print("5. CI", flush=True)
-        wait_for_ci(sha)
-
         print(f"6. release {tag}", flush=True)
         run(
             gh(),
