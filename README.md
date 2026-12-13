@@ -78,7 +78,7 @@ Frieda 2.0 is a pure connector: inbox rules, push delivery, the daily overview a
 separate integration [**Frieda Postfach**](https://github.com/nadeo360/friedafetch-mail). Install it via the Marketplace or HACS and add
 it for your account; existing rules, hit counters, run history and automation settings are picked up automatically.
 Until then Frieda shows a repair notice for accounts with stored rules, and no rules run. The rule tools
-(`icloud_*_rule`, `icloud_run_rules`, `icloud_daily_overview`) appear again as soon as Frieda Postfach is set up.
+(`icloud_*_rule`, `mail_run_rules`, `mail_daily_overview`) appear again as soon as Frieda Postfach is set up.
 
 ### Upgrading from “iCloud MCP” (versions up to 1.0.x)
 
@@ -113,11 +113,11 @@ The options dialog has three sections: **Tools and account**, **Security and gua
 |------------------------------------------|--------------------------------------------------------------------------|
 | Calendar / Contact / E-mail / Note tools | show or hide tool groups                                                 |
 | Read-only mode                           | hides every create/update/delete/send tool                               |
-| Allow sending e-mails                    | hides `icloud_send_mail` when disabled                                   |
+| Allow sending e-mails                    | hides `mail_send` when disabled                                   |
 | Allow deleting                           | hides all `icloud_delete_*` tools (except rule deletion) when disabled   |
 | Default maximum number of results        | default list limit (1–200)                                               |
 | Sender address                           | `From:` for outgoing mail (default: Apple ID; must be an iCloud alias)   |
-| Attachment folder                        | where `icloud_save_attachments` (and Frieda Postfach rules) store files (default: a folder of its own, `frieda_attachments` in the configuration folder, which the media browser does not show; a chosen folder must be an allowed path) |
+| Attachment folder                        | where `mail_save_attachments` (and Frieda Postfach rules) store files (default: a folder of its own, `frieda_attachments` in the configuration folder, which the media browser does not show; a chosen folder must be an allowed path) |
 | Account label                            | short name used as tool suffix when several accounts are configured      |
 | Security section                         | quotas, recipient policy, protected calendars/mailboxes, hidden mailboxes (see Security) |
 
@@ -157,7 +157,7 @@ sessions are not needed; every POST is handled on its own.
 
 ### Several iCloud accounts
 
-Add the integration once per Apple ID. The first account keeps the plain tool names (`icloud_list_events`); every
+Add the integration once per Apple ID. The first account keeps the plain tool names (`calendar_list_events`); every
 further account gets a suffix derived from its **account label** (option) or the local part of its Apple ID, for
 example `icloud_list_events_work`. The LLM APIs are registered the same way (`friedafetch`, `friedafetch_work`), and
 the panel offers an account selector. Each account has its own options.
@@ -166,40 +166,40 @@ the panel offers an account selector. Each account has its own options.
 
 | Tool                     | Description                                                                 |
 |--------------------------|-----------------------------------------------------------------------------|
-| `icloud_list_calendars`  | calendars with ids                                                          |
-| `icloud_list_events`     | events in a time range (recurrences expanded), optional text filter        |
-| `icloud_get_event`       | one event with details                                                      |
-| `icloud_create_event`    | create an event (all-day or timed, optional RRULE)                          |
-| `icloud_update_event`    | change fields of an event (duration kept when only `start` changes)        |
-| `icloud_delete_event`    | delete an event                                                             |
-| `icloud_search_contacts` | search contacts (empty query = alphabetical list)                           |
-| `icloud_get_contact`     | contact by uid                                                              |
-| `icloud_create_contact`  | create a contact                                                            |
-| `icloud_update_contact`  | change a contact (list fields replace the existing list)                    |
-| `icloud_delete_contact`  | delete a contact                                                            |
-| `icloud_list_mailboxes`  | mailboxes/folders                                                           |
-| `icloud_search_mail`     | filter mail (sender, subject, full text, date range, unseen, flagged)       |
-| `icloud_get_mail`        | read a mail (text, optional HTML, attachment list, optional raw headers)    |
-| `icloud_send_mail`       | send or reply (quote, In-Reply-To, copy in the sent folder)                 |
-| `icloud_mark_mail`       | read/unread, flagged/unflagged – one or many uids (`uids`) at once          |
-| `icloud_move_mail`       | move to another folder – one or many uids with a single IMAP command        |
-| `icloud_delete_mail`     | move to trash (or delete permanently when already in trash) – one or many uids |
-| `icloud_approval_status` | outcome of an action that required human approval                           |
-| `icloud_mailbox_stats`   | top senders/domains, unread and newsletter share, rule coverage and rule suggestions |
-| `icloud_unsubscribe`     | unsubscribe from a newsletter (one-click https or unsubscribe e-mail)       |
-| `icloud_save_attachments`| store the attachments of a mail in `<folder>/<subfolder>/<YYYY-MM>/`        |
-| `icloud_find_free_time`  | free slots of a given length within working hours                           |
-| `icloud_upcoming_birthdays` | birthdays of the contacts in the coming days (with age, if known)        |
-| `icloud_find_duplicate_contacts` | probable duplicates (same e-mail, phone or name)                    |
-| `icloud_list_notes`      | list/search notes                                                           |
-| `icloud_get_note`        | read a note                                                                 |
-| `icloud_create_note`     | create a note                                                               |
-| `icloud_update_note`     | replace a note (it gets a new uid)                                          |
-| `icloud_delete_note`     | delete a note                                                               |
+| `calendar_list`  | calendars with ids                                                          |
+| `calendar_list_events`     | events in a time range (recurrences expanded), optional text filter        |
+| `calendar_get_event`       | one event with details                                                      |
+| `calendar_create_event`    | create an event (all-day or timed, optional RRULE)                          |
+| `calendar_update_event`    | change fields of an event (duration kept when only `start` changes)        |
+| `calendar_delete_event`    | delete an event                                                             |
+| `contacts_search` | search contacts (empty query = alphabetical list)                           |
+| `contacts_get`     | contact by uid                                                              |
+| `contacts_create`  | create a contact                                                            |
+| `contacts_update`  | change a contact (list fields replace the existing list)                    |
+| `contacts_delete`  | delete a contact                                                            |
+| `mail_list_mailboxes`  | mailboxes/folders                                                           |
+| `mail_search`     | filter mail (sender, subject, full text, date range, unseen, flagged)       |
+| `mail_get`        | read a mail (text, optional HTML, attachment list, optional raw headers)    |
+| `mail_send`       | send or reply (quote, In-Reply-To, copy in the sent folder)                 |
+| `mail_mark`       | read/unread, flagged/unflagged – one or many uids (`uids`) at once          |
+| `mail_move`       | move to another folder – one or many uids with a single IMAP command        |
+| `mail_delete`     | move to trash (or delete permanently when already in trash) – one or many uids |
+| `frieda_approval_status` | outcome of an action that required human approval                           |
+| `mail_stats`   | top senders/domains, unread and newsletter share, rule coverage and rule suggestions |
+| `mail_unsubscribe`     | unsubscribe from a newsletter (one-click https or unsubscribe e-mail)       |
+| `mail_save_attachments`| store the attachments of a mail in `<folder>/<subfolder>/<YYYY-MM>/`        |
+| `calendar_find_free_time`  | free slots of a given length within working hours                           |
+| `contacts_upcoming_birthdays` | birthdays of the contacts in the coming days (with age, if known)        |
+| `contacts_find_duplicates` | probable duplicates (same e-mail, phone or name)                    |
+| `notes_list`      | list/search notes                                                           |
+| `notes_get`        | read a note                                                                 |
+| `notes_create`     | create a note                                                               |
+| `notes_update`     | replace a note (it gets a new uid)                                          |
+| `notes_delete`     | delete a note                                                               |
 
 Times are ISO 8601; naive times are interpreted in the Home Assistant time zone. All-day events use dates
-(`YYYY-MM-DD`) with an **inclusive** end date. The mail tools `icloud_mark_mail`, `icloud_move_mail` and
-`icloud_delete_mail` accept a `uids` list (up to 500) and process it with a single IMAP command, so cleaning up spam
+(`YYYY-MM-DD`) with an **inclusive** end date. The mail tools `mail_mark`, `mail_move` and
+`mail_delete` accept a `uids` list (up to 500) and process it with a single IMAP command, so cleaning up spam
 is one call instead of one per message.
 
 ## Panel
@@ -246,13 +246,13 @@ The panel has no external dependencies and talks to the integration via WebSocke
 
 ## Attachments and unsubscribing
 
-- **Attachments:** `icloud_save_attachments` stores the attachments of a mail below the attachment folder, sorted by
+- **Attachments:** `mail_save_attachments` stores the attachments of a mail below the attachment folder, sorted by
   month and named `<date>_<sender>_<file>`. Identical files are not stored twice, small images (logos, signatures)
   are skipped. By default they go to `frieda_attachments` in the configuration folder, which no media source shows.
   A folder you choose must be allowed by Home Assistant (`allowlist_external_dirs`); a media folder is allowed too,
   but there **every Home Assistant user can open the attachments in the media browser**. Until 2.0.27 the default
   was `<media>/frieda`: a repair offers to move what is stored there, or to keep that folder on purpose.
-- **Unsubscribe:** `icloud_unsubscribe` uses the `List-Unsubscribe` header: one-click https (RFC 8058) first, then an
+- **Unsubscribe:** `mail_unsubscribe` uses the `List-Unsubscribe` header: one-click https (RFC 8058) first, then an
   unsubscribe e-mail (only when sending is allowed; it counts against the sending quota and needs approval if
   sending does). Links that require a web page are returned for you to open.
 
@@ -291,7 +291,7 @@ a Frieda account, reuse its connection and guard rails, and add their tools to i
 - **Approvals (human in the loop, options → Approvals):** sending, deleting and mass mail actions above a threshold
   can be parked instead of executed. Home Assistant shows a notification (optionally an actionable push on your phone
   with Approve/Deny) and the "Approvals" card in the panel lists the request; after approval Home Assistant runs the
-  action and the AI reads the outcome with `icloud_approval_status`. Requests expire after a configurable time.
+  action and the AI reads the outcome with `frieda_approval_status`. Requests expire after a configurable time.
 - **Delayed sending (options → Approvals, default off):** e-mails from assistants wait a few seconds (e.g. 60) before
   they go out. Until then the "Approvals" card shows them with "Send now" and "Cancel", and the notification has a
   Cancel button. Recipients and quotas are checked at once and again when the mail is sent. Without effect when sending

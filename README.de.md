@@ -14,10 +14,12 @@
 
 <p align="center"><a href="https://github.com/nadeo360/friedafetch/blob/main/README.md">English</a> · <b>Deutsch</b></p>
 
-# Frieda – MCP connector for iCloud
+# Frieda – MCP-Connector für iCloud und viele weitere Mail-Anbieter
 
-**Frieda** (technischer Name `friedafetch`) ist eine Home-Assistant-Integration (Marketplace, HACS), die **Apple iCloud** per anwendungsspezifischem Passwort anbindet und
-**Kalender, Kontakte, E-Mails und Notizen** als Werkzeuge (Tools) für LLMs bereitstellt. Die Tools werden als
+**Frieda** (technischer Name `friedafetch`) ist eine Home-Assistant-Integration (Marketplace, HACS), die dein Postfach bei **iCloud, Gmail, Telekom, GMX,
+WEB.DE, Posteo, mailbox.org** oder jedem anderen IMAP-Anbieter anbindet und **E-Mails, Kalender, Kontakte und
+Notizen** als Werkzeuge (Tools) für LLMs bereitstellt – Kalender und Kontakte, wo der Anbieter sie per CalDAV/CardDAV
+anbietet, Notizen bei iCloud. Die Tools werden als
 Home-Assistant-**LLM-API** registriert und über einen **eigenen MCP-Endpunkt** (`/api/friedafetch`, Streamable HTTP)
 sowie optional über die **MCP-Server-Integration** von Home Assistant (Model Context Protocol) an MCP-Clients wie
 Claude, ChatGPT-Connectors oder lokale Agenten ausgeliefert. Sie stehen außerdem jedem Home-Assistant-Sprachassistenten
@@ -26,6 +28,9 @@ Push und Tagesüberblick bringt die eigene Erweiterung [Frieda Postfach](https:/
 mit. Benannt ist das Projekt nach Frieda, der Hündin des Maintainers, die im Logo aus der Wolke schaut.
 
 ## Funktionsumfang
+
+Was davon ein Konto bietet, hängt vom Anbieter ab (siehe [Anbieter](#anbieter)); Frieda zeigt nur die Werkzeuge,
+die das Konto auch kann.
 
 | Bereich   | Protokoll          | Lesen                                   | Schreiben                                                     |
 |-----------|--------------------|-----------------------------------------|---------------------------------------------------------------|
@@ -36,21 +41,49 @@ mit. Benannt ist das Projekt nach Frieda, der Hündin des Maintainers, die im Lo
 | Regeln    | –                  | mit der Erweiterung [Frieda Postfach](https://github.com/nadeo360/friedafetch-mail) | Posteingangsregeln, Push, Tagesüberblick |
 | Auswertungen | alle oben       | Postfach-Statistik, freie Zeitfenster, Geburtstage, doppelte Kontakte | Newsletter abbestellen, Anhänge (Belege) ablegen |
 
+## Anbieter
+
+| Anbieter | E-Mail | Kalender | Kontakte | Notizen | Passwort für Frieda |
+|---|---|---|---|---|---|
+| iCloud | ✓ | ✓ | ✓ | ✓ | App-spezifisches Passwort (account.apple.com) |
+| Gmail | ✓ | – | – | – | App-Passwort (myaccount.google.com/apppasswords, Bestätigung in zwei Schritten nötig) |
+| Telekom (t-online.de, magenta.de) | ✓ | – | – | – | E-Mail-Passwort für Programme (nicht das Passwort des Telekom-Logins) |
+| GMX, WEB.DE | ✓ | – | – | – | IMAP in den Einstellungen einschalten; mit Zwei-Faktor-Schutz ein App-Passwort |
+| Posteo | ✓ | ✓ | ✓ | – | Kontopasswort |
+| mailbox.org | ✓ | ✓ | ✓ | – | App-Passwort |
+| Anderer Anbieter | ✓ | optional | optional | – | was der Anbieter für Mailprogramme vorsieht |
+
+- **Anderer Anbieter:** Du trägst IMAP- und SMTP-Server selbst ein, optional eine CalDAV- und CardDAV-Adresse. Frieda
+  verbindet sich nur verschlüsselt (IMAP mit TLS, SMTP mit SSL/TLS oder STARTTLS, DAV nur `https://`) und prüft
+  immer das Zertifikat; unverschlüsselte Server und das Abschalten der Zertifikatsprüfung gibt es nicht. Server
+  werden nicht automatisch gesucht, damit ein gefälschter DNS-Eintrag das Passwort nicht umlenken kann.
+- **Gmail:** Kalender und Kontakte lassen sich bei Google ohne OAuth nicht verlässlich anbinden und fehlen deshalb.
+  Gmail kennt Labels statt Ordnern: Archivieren legt eine Mail nach „Alle Nachrichten“ (das Label „Posteingang“
+  fällt weg), Löschen legt sie in den Papierkorb. „Alle Nachrichten“, „Markiert“ und „Wichtig“ sind Ansichten, die
+  Mails anderer Labels noch einmal zeigen; Frieda fragt sie beim Suchen zuletzt.
+- **Outlook, Hotmail, Microsoft 365:** Microsoft erlaubt die Anmeldung per Passwort über IMAP nicht mehr, es braucht
+  OAuth. Das ist noch nicht eingebaut.
+- **Wer das Passwort ablehnt, wird nicht weiter gefragt:** Viele Anbieter sperren ein Konto nach einigen
+  Fehlversuchen. Lehnt der Server das Passwort ab, meldet sich keine Verbindung des Kontos mehr an (auch nicht der
+  Push von Frieda Postfach), und Home Assistant fragt das Passwort neu ab.
+
 ### Wichtiger Hinweis zu Notizen
 
-Apple bietet für **moderne iCloud-Notizen** (CloudKit, Standard seit iOS 9 / „aktualisierte Notizen“) **keine**
+Notizen gibt es nur bei iCloud. Apple bietet für **moderne iCloud-Notizen** (CloudKit, Standard seit iOS 9 / „aktualisierte Notizen“) **keine**
 Schnittstelle an, die mit einem anwendungsspezifischen Passwort erreichbar wäre. Die Integration kann daher nur
 Notizen lesen und schreiben, die im **IMAP-Ordner „Notes“** des iCloud-Mail-Kontos liegen (klassische IMAP-Notizen).
-Existiert dieser Ordner nicht, melden die Notiz-Tools das klar zurück. Die übrigen drei Bereiche nutzen offizielle,
-stabile Protokolle (CalDAV, CardDAV, IMAP, SMTP) und sind vollständig nutzbar.
+Existiert dieser Ordner nicht, melden die Notiz-Tools das klar zurück. Die übrigen Bereiche nutzen offizielle,
+stabile Protokolle (CalDAV, CardDAV, IMAP, SMTP).
 
 ## Voraussetzungen
 
 - Home Assistant **2026.10** oder neuer (die Integration nutzt die aktuelle `llm.Tool`-API mit `probatio`-Schemas;
   ältere Versionen ab 2025 funktionieren über den eingebauten `voluptuous`-Fallback, sind aber ungetestet).
-- Apple-ID mit aktivierter **Zwei-Faktor-Authentifizierung** und ein **anwendungsspezifisches Passwort**
-  (appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter).
-- Für E-Mail/Notizen muss **iCloud Mail** für die Apple-ID aktiviert sein.
+- Ein Postfach bei einem Anbieter mit IMAP und SMTP und ein Passwort für Frieda (siehe [Anbieter](#anbieter)).
+  Wo der Anbieter App-Passwörter kennt, nimm eines statt deines Kontopassworts: Es lässt sich einzeln widerrufen.
+- **iCloud:** Apple-ID mit **Zwei-Faktor-Authentifizierung** und ein **anwendungsspezifisches Passwort**
+  (account.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter); für E-Mail und Notizen muss
+  **iCloud Mail** aktiviert sein.
 - Für MCP-Clients ist **keine** weitere Integration nötig: die Integration bringt einen eigenen Endpunkt mit (siehe
   [Eigener MCP-Endpunkt](#eigener-mcp-endpunkt)). Alternativ liefert auch die Core-Integration
   **„Model Context Protocol Server“** (`mcp_server`) die Tools aus.
@@ -75,13 +108,24 @@ Ordner `custom_components/friedafetch` in das `custom_components`-Verzeichnis de
 und Home Assistant neu starten.
 
 
+### Umstieg auf 3.0
+
+Frieda 3.0 kennt neben iCloud weitere Anbieter. Bestehende Konten werden beim Update automatisch zum Anbieter
+„iCloud“; es ändert sich nichts an Zugangsdaten oder Optionen. Die Werkzeuge heißen seit 3.0 nach Bereich
+(`mail_search`, `calendar_create_event`, `contacts_search`, `notes_list` …). Konten von vor 3.0 behalten ihre alten
+Namen (`icloud_search_mail` …), bis du unter **Konfigurieren → Werkzeuge und Konto** den Schalter **„Alte
+Werkzeugnamen (icloud_…) beibehalten“** ausschaltest; MCP-Clients fragen ihre Berechtigungen danach einmal neu ab,
+und Prompts oder Automationen, die einen alten Namen nennen, brauchen den neuen. Änderungsprotokoll, Nutzung und
+Freigaben zeigen ältere Einträge unter den neuen Namen. Frieda Postfach braucht ab 1.1 Frieda 3.0. Ein Zurück auf
+2.0 ist möglich, solange du die alten Werkzeugnamen nicht abgeschaltet hast; sichere vorher trotzdem.
+
 ### Umstieg auf 2.0
 
 Frieda 2.0 ist ein reiner Connector: Posteingangsregeln, Push, Tagesüberblick und Geburtstags-Sensor sind in die
 eigene Integration [**Frieda Postfach**](https://github.com/nadeo360/friedafetch-mail) umgezogen. Über HACS
 installieren und für das Konto hinzufügen – vorhandene Regeln, Trefferzähler, Verlauf und Automatik-Einstellungen
 werden automatisch übernommen. Bis dahin zeigt Frieda für Konten mit gespeicherten Regeln eine Reparaturmeldung, und es
-laufen keine Regeln. Die Regel-Tools (`icloud_*_rule`, `icloud_run_rules`, `icloud_daily_overview`) erscheinen wieder,
+laufen keine Regeln. Die Regel-Tools (`mail_*_rule`, `mail_run_rules`, `mail_daily_overview`; vor 3.0 `icloud_…`) erscheinen wieder,
 sobald Frieda Postfach eingerichtet ist.
 
 ### Umstieg von „iCloud MCP“ (Versionen bis 1.0.x)
@@ -90,7 +134,7 @@ Mit Version 1.1.0 wurde das Projekt in Frieda umbenannt; die Integrations-Domain
 `friedafetch`. Alte Integration entfernen (Einstellungen → Geräte & Dienste → iCloud MCP → Löschen), das
 benutzerdefinierte HACS-Repository auf `https://github.com/nadeo360/friedafetch` ändern, Frieda installieren und mit
 Apple-ID und App-Passwort neu hinzufügen. Regeln und Optionen werden nicht übernommen; MCP-Clients brauchen den neuen
-Endpunkt `/api/friedafetch`. Die Tool-Namen (`icloud_*`) sind unverändert. Bleibt ein alter Ordner
+Endpunkt `/api/friedafetch`. Die Tool-Namen blieben damals unverändert (`icloud_*`; zu den Namen seit 3.0 siehe oben). Bleibt ein alter Ordner
 `custom_components/icloud_mcp` liegen, lädt Home Assistant unter Umständen weiter diesen statt der aktuellen Version
 (beide melden die Domain `friedafetch`); Frieda erkennt das beim Start und zeigt eine Reparaturmeldung – den dort
 genannten Ordner löschen und Home Assistant neu starten.
@@ -98,20 +142,21 @@ genannten Ordner löschen und Home Assistant neu starten.
 ## Einrichtung
 
 1. **Einstellungen → Geräte & Dienste → Integration hinzufügen → „Frieda“**.
-2. Apple-ID und anwendungsspezifisches Passwort eingeben. Die Zugangsdaten werden gegen CalDAV geprüft (Pflicht) und
-   gegen IMAP (optional – schlägt IMAP fehl, werden Mail- und Notiz-Tools zunächst deaktiviert).
+2. Den **Anbieter** wählen, dann Adresse und Passwort für Frieda eingeben (bei „Anderer Anbieter“ auch die Server).
+   Frieda prüft die Anmeldung per IMAP und, wo es sie gibt, per CalDAV/CardDAV. Bei iCloud entscheidet CalDAV;
+   schlägt dort nur IMAP fehl, starten Mail- und Notiz-Tools deaktiviert.
 3. **MCP-Client verbinden:** Entweder den [eigenen MCP-Endpunkt](#eigener-mcp-endpunkt) `/api/friedafetch` verwenden
    (empfohlen, keine weitere Integration nötig) – oder die Core-Integration **„Model Context Protocol Server“**
    (`mcp_server`) hinzufügen und dort unter **Konfigurieren** entweder „alle LLM-APIs“ aktivieren oder in der Liste
-   **„iCloud (Kalender, Kontakte, Mail, Notizen)“** zusätzlich zu *Assist* auswählen. Danach sieht jeder verbundene
-   MCP-Client die `icloud_*`-Tools.
+   **„Frieda (Mail, Calendar, Contacts, Notes)“** zusätzlich zu *Assist* auswählen. Danach sieht jeder verbundene
+   MCP-Client die Werkzeuge von Frieda.
 
    > **Hinweis zu `mcp_server_http_transport` (hass-mcp-server):** Diese HACS-Integration bringt einen eigenen,
-   > fest verdrahteten Tool-Satz mit und reicht Home-Assistant-LLM-APIs **nicht** durch. Die iCloud-Tools erscheinen
+   > fest verdrahteten Tool-Satz mit und reicht Home-Assistant-LLM-APIs **nicht** durch. Die Frieda-Tools erscheinen
    > dort also nicht. Beide Server können parallel laufen; laut README von hass-mcp-server verwendet dieser dann den
    > Pfad `/api/mcp_http`, während die Core-Integration `/api/mcp` belegt.
 4. Optional für Sprachassistenten: In der jeweiligen Conversation-Integration (z. B. Google Generative AI) unter
-   „Steuerung von Home Assistant“ die iCloud-LLM-API aktivieren.
+   „Steuerung von Home Assistant“ die LLM-API von Frieda aktivieren.
 
 ### Optionen (Konfigurieren)
 
@@ -119,13 +164,15 @@ Der Optionsdialog hat drei Bereiche: **Tools und Konto**, **Sicherheit und Leitp
 
 | Option                       | Wirkung                                                                 |
 |------------------------------|-------------------------------------------------------------------------|
-| Kalender-/Kontakt-/E-Mail-/Notiz-Tools | Tool-Gruppen einzeln ein- oder ausblenden                      |
+| Kalender-/Kontakt-/E-Mail-/Notiz-Tools | Tool-Gruppen einzeln ein- oder ausblenden (nur die, die der Anbieter hat) |
+| Für Assistenten sichtbar     | Aus: Kein Assistent und kein MCP-Client sieht das Konto; Frieda Postfach und das Panel arbeiten weiter damit (z. B. ein Arbeitspostfach, das keine KI lesen soll) |
+| Alte Werkzeugnamen (icloud_…) beibehalten | Für Konten von vor 3.0 an, bis du umstellst (siehe [Umstieg auf 3.0](#umstieg-auf-30)) |
 | Nur-Lesen-Modus              | Blendet sämtliche Erstellen/Ändern/Löschen/Senden-Tools aus             |
-| Senden von E-Mails erlauben  | Versteckt `icloud_send_mail`, wenn deaktiviert                          |
-| Löschen erlauben             | Versteckt alle `icloud_delete_*`-Tools, wenn deaktiviert                |
+| Senden von E-Mails erlauben  | Versteckt `mail_send`, wenn deaktiviert                          |
+| Löschen erlauben             | Versteckt alle löschenden Tools (`*_delete*`), wenn deaktiviert          |
 | Standard-Maximalanzahl       | Standard-Limit für Listen (1–200)                                       |
-| Absenderadresse              | `From:` für ausgehende Mails (Standard: Apple-ID; muss ein iCloud-Alias sein) |
-| Ordner für Anhänge           | Ablage für `icloud_save_attachments` (und Regeln von Frieda Postfach) (Standard: ein eigener Ordner, `frieda_attachments` im Konfigurationsordner, den der Medienbrowser nicht zeigt; ein gewählter Ordner muss ein erlaubter Pfad sein) |
+| Absenderadresse              | `From:` für ausgehende Mails (Standard: die Anmeldeadresse; muss beim Anbieter als Absender erlaubt sein, bei iCloud ein Alias) |
+| Ordner für Anhänge           | Ablage für `mail_save_attachments` (und Regeln von Frieda Postfach) (Standard: ein eigener Ordner, `frieda_attachments` im Konfigurationsordner, den der Medienbrowser nicht zeigt; ein gewählter Ordner muss ein erlaubter Pfad sein) |
 | Kontobezeichnung             | Kurzname, der bei mehreren Konten als Tool-Suffix dient                      |
 | Bereich Sicherheit           | Kontingente, Empfänger-Richtlinie, geschützte Kalender/Postfächer, verborgene Postfächer (siehe Sicherheit) |
 
@@ -140,10 +187,11 @@ Freigabe“ erklärt wird und nicht als Fehler.
 
 ## Eigener MCP-Endpunkt
 
-Die Integration registriert einen eigenen **MCP-Endpunkt (Streamable HTTP)**, der die `icloud_*`-Tools direkt
+Die Integration registriert einen eigenen **MCP-Endpunkt (Streamable HTTP)**, der die Werkzeuge von Frieda direkt
 ausliefert – unabhängig von der Core-Integration `mcp_server` und ohne Umweg über eine LLM-API-Auswahl. Der Endpunkt
 ist zustandslos (jede Anfrage enthält genau eine JSON-RPC-Nachricht) und ist aktiv, sobald mindestens ein
-iCloud-Config-Entry geladen ist; ohne geladenen Entry antwortet er mit `404`.
+Konto geladen ist; ohne geladenes Konto antwortet er mit `404`. Konten, die für Assistenten verborgen sind, liefert er
+nicht aus.
 
 | | |
 |---|---|
@@ -170,7 +218,7 @@ gibt es zwei Wege:
   Code:
 
   ```bash
-  claude mcp add --transport http icloud https://<home-assistant>/api/friedafetch --header "Authorization: Bearer <token>"
+  claude mcp add --transport http frieda https://<home-assistant>/api/friedafetch --header "Authorization: Bearer <token>"
   ```
 
   oder in `claude_desktop_config.json` bzw. `.mcp.json`:
@@ -178,7 +226,7 @@ gibt es zwei Wege:
   ```json
   {
     "mcpServers": {
-      "icloud": {
+      "frieda": {
         "type": "http",
         "url": "https://<home-assistant>/api/friedafetch",
         "headers": { "Authorization": "Bearer <token>" }
@@ -205,11 +253,12 @@ curl -s -X POST https://<home-assistant>/api/friedafetch \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-### Mehrere iCloud-Konten
+### Mehrere Konten
 
-Die Integration wird pro Apple-ID einmal hinzugefügt. Das erste Konto behält die einfachen Tool-Namen
-(`icloud_list_events`); jedes weitere Konto bekommt ein Suffix aus seiner **Kontobezeichnung** (Option) oder dem
-lokalen Teil der Apple-ID, z. B. `icloud_list_events_arbeit`. Die LLM-APIs werden genauso registriert
+Die Integration wird pro Konto einmal hinzugefügt, auch bei verschiedenen Anbietern (etwa iCloud und Gmail). Das
+erste Konto behält die einfachen Tool-Namen (`mail_search`); jedes weitere Konto bekommt ein Suffix aus seiner
+**Kontobezeichnung** (Option) oder dem Teil der Adresse vor dem @, z. B. `mail_search_arbeit`. Der Prompt nennt jedes
+Konto mit Anbieter und dem, was es bietet, z. B. „anna@example.com (Gmail: mail)“. Die LLM-APIs werden genauso registriert
 (`friedafetch`, `friedafetch_arbeit`), das Panel zeigt eine Kontoauswahl. Jedes Konto hat eigene Optionen.
 
 ### Hinweise
@@ -223,40 +272,43 @@ lokalen Teil der Apple-ID, z. B. `icloud_list_events_arbeit`. Die LLM-APIs werde
 
 ## Tools
 
+Die Namen seit 3.0; Konten von vor 3.0 zeigen sie mit den alten Namen (`icloud_…`), bis du umstellst. Kalender-,
+Kontakt- und Notiz-Werkzeuge erscheinen nur, wo der Anbieter sie hat.
+
 | Tool                     | Beschreibung                                                                 |
 |--------------------------|------------------------------------------------------------------------------|
-| `icloud_list_calendars`  | Kalender mit IDs                                                             |
-| `icloud_list_events`     | Termine in einem Zeitraum (Serien werden aufgelöst), optional Textfilter    |
-| `icloud_get_event`       | Ein Termin inkl. Details                                                     |
-| `icloud_create_event`    | Termin anlegen (ganztägig oder mit Uhrzeit, optional RRULE)                  |
-| `icloud_update_event`    | Felder eines Termins ändern (Dauer bleibt erhalten, wenn nur `start` wechselt) |
-| `icloud_delete_event`    | Termin löschen                                                               |
-| `icloud_search_contacts` | Kontakte suchen (leere Suche = alphabetische Liste)                          |
-| `icloud_get_contact`     | Kontakt per UID                                                              |
-| `icloud_create_contact`  | Kontakt anlegen                                                              |
-| `icloud_update_contact`  | Kontakt ändern (Listenfelder ersetzen die bestehende Liste)                  |
-| `icloud_delete_contact`  | Kontakt löschen                                                              |
-| `icloud_list_mailboxes`  | Postfächer/Ordner                                                            |
-| `icloud_search_mail`     | Mails filtern (Absender, Betreff, Volltext, Zeitraum, ungelesen, markiert)   |
-| `icloud_get_mail`        | Mail lesen (Text, optional HTML, Anhangsliste)                               |
-| `icloud_send_mail`       | Mail senden oder beantworten (Zitat, In-Reply-To, Kopie in „Sent Messages“)  |
-| `icloud_mark_mail`       | gelesen/ungelesen, markiert/unmarkiert – eine oder viele UIDs (`uids`) auf einmal |
-| `icloud_move_mail`       | In anderen Ordner verschieben – eine oder viele UIDs mit einem IMAP-Befehl   |
-| `icloud_delete_mail`     | In den Papierkorb (bzw. endgültig, wenn schon im Papierkorb) – eine oder viele UIDs |
-| `icloud_approval_status` | Ergebnis einer Aktion, die eine Freigabe erforderte                          |
-| `icloud_list_notes`      | Notizen auflisten/suchen                                                     |
-| `icloud_get_note`        | Notiz lesen                                                                  |
-| `icloud_create_note`     | Notiz anlegen                                                                |
-| `icloud_update_note`     | Notiz ersetzen (erhält eine neue UID)                                        |
-| `icloud_delete_note`     | Notiz löschen                                                                |
-| `icloud_mailbox_stats`   | häufigste Absender/Domains, Ungelesen- und Newsletter-Anteil, Abdeckung durch Regeln, Regelvorschläge |
-| `icloud_unsubscribe`     | Newsletter abbestellen (Ein-Klick per https oder Abmelde-Mail)              |
-| `icloud_save_attachments`| Anhänge einer Mail in `<Ordner>/<Unterordner>/<JJJJ-MM>/` ablegen           |
-| `icloud_find_free_time`  | freie Zeitfenster einer bestimmten Länge innerhalb der Arbeitszeit          |
-| `icloud_upcoming_birthdays` | Geburtstage der Kontakte in den nächsten Tagen (mit Alter, falls bekannt) |
-| `icloud_find_duplicate_contacts` | wahrscheinlich doppelte Kontakte (gleiche Mail, Nummer oder Name)   |
+| `calendar_list`  | Kalender mit IDs                                                             |
+| `calendar_list_events`     | Termine in einem Zeitraum (Serien werden aufgelöst), optional Textfilter    |
+| `calendar_get_event`       | Ein Termin inkl. Details                                                     |
+| `calendar_create_event`    | Termin anlegen (ganztägig oder mit Uhrzeit, optional RRULE)                  |
+| `calendar_update_event`    | Felder eines Termins ändern (Dauer bleibt erhalten, wenn nur `start` wechselt) |
+| `calendar_delete_event`    | Termin löschen                                                               |
+| `contacts_search` | Kontakte suchen (leere Suche = alphabetische Liste)                          |
+| `contacts_get`     | Kontakt per UID                                                              |
+| `contacts_create`  | Kontakt anlegen                                                              |
+| `contacts_update`  | Kontakt ändern (Listenfelder ersetzen die bestehende Liste)                  |
+| `contacts_delete`  | Kontakt löschen                                                              |
+| `mail_list_mailboxes`  | Postfächer/Ordner                                                            |
+| `mail_search`     | Mails filtern (Absender, Betreff, Volltext, Zeitraum, ungelesen, markiert)   |
+| `mail_get`        | Mail lesen (Text, optional HTML, Anhangsliste)                               |
+| `mail_send`       | Mail senden oder beantworten (Zitat, In-Reply-To, Kopie im Ordner „Gesendet“ des Kontos)  |
+| `mail_mark`       | gelesen/ungelesen, markiert/unmarkiert – eine oder viele UIDs (`uids`) auf einmal |
+| `mail_move`       | In anderen Ordner verschieben – eine oder viele UIDs mit einem IMAP-Befehl   |
+| `mail_delete`     | In den Papierkorb (bzw. endgültig, wenn schon im Papierkorb) – eine oder viele UIDs |
+| `frieda_approval_status` | Ergebnis einer Aktion, die eine Freigabe erforderte                          |
+| `notes_list`      | Notizen auflisten/suchen                                                     |
+| `notes_get`        | Notiz lesen                                                                  |
+| `notes_create`     | Notiz anlegen                                                                |
+| `notes_update`     | Notiz ersetzen (erhält eine neue UID)                                        |
+| `notes_delete`     | Notiz löschen                                                                |
+| `mail_stats`   | häufigste Absender/Domains, Ungelesen- und Newsletter-Anteil, Abdeckung durch Regeln, Regelvorschläge |
+| `mail_unsubscribe`     | Newsletter abbestellen (Ein-Klick per https oder Abmelde-Mail)              |
+| `mail_save_attachments`| Anhänge einer Mail in `<Ordner>/<Unterordner>/<JJJJ-MM>/` ablegen           |
+| `calendar_find_free_time`  | freie Zeitfenster einer bestimmten Länge innerhalb der Arbeitszeit          |
+| `contacts_upcoming_birthdays` | Geburtstage der Kontakte in den nächsten Tagen (mit Alter, falls bekannt) |
+| `contacts_find_duplicates` | wahrscheinlich doppelte Kontakte (gleiche Mail, Nummer oder Name)   |
 
-Die Mail-Tools `icloud_mark_mail`, `icloud_move_mail` und `icloud_delete_mail` akzeptieren neben `uid` auch eine Liste
+Die Mail-Tools `mail_mark`, `mail_move` und `mail_delete` akzeptieren neben `uid` auch eine Liste
 `uids` (bis zu 500) und verarbeiten sie mit einem einzigen IMAP-Befehl – beim Aufräumen von Spam also ein Aufruf statt
 einer pro Mail.
 
@@ -277,7 +329,7 @@ oder Englisch je nach HA-Sprache):
   und die Kontingente der letzten Stunde. Gespeichert werden nur Zähler, nie Argumente oder Ergebnisse.
 - **Freigaben:** offene und entschiedene Anfragen (freigeben oder ablehnen mit einem Tipp, auch aus der Companion-App;
   bis das Ergebnis da ist, zeigt die Anfrage „Wird gesendet …“).
-- **Änderungsprotokoll:** alles, was Frieda in iCloud verändert hat, als Tabelle nach Tagen gruppiert (z. B.
+- **Änderungsprotokoll:** alles, was Frieda in deinen Konten verändert hat, als Tabelle nach Tagen gruppiert (z. B.
   „Mails verschoben · 3 Mails · → Archiv“), mit Suche, Filtern nach Bereich und Auslöser, Ergebnis-Umschalter und
   wählbaren Spalten; ein Klick auf die Zeile zeigt Fehler und Rohparameter, bei Läufen von Frieda Postfach auch die Mails
   mit Link zu ihrem Verlauf.
@@ -311,14 +363,14 @@ Integration.
 
 ## Anhänge und Abmelden
 
-- **Anhänge:** `icloud_save_attachments` legt die Anhänge einer Mail unterhalb des Anhang-Ordners ab, nach Monat
+- **Anhänge:** `mail_save_attachments` legt die Anhänge einer Mail unterhalb des Anhang-Ordners ab, nach Monat
   sortiert und als `<Datum>_<Absender>_<Datei>` benannt. Identische Dateien werden nicht doppelt gespeichert, kleine
   Bilder (Logos, Signaturen) übersprungen. Standardmäßig landen sie in `frieda_attachments` im Konfigurationsordner,
   den keine Medienquelle zeigt. Einen selbst gewählten Ordner muss Home Assistant erlauben (`allowlist_external_dirs`);
   ein Medienordner ist ebenfalls erlaubt, dort kann aber **jeder Home-Assistant-Nutzer die Anhänge im Medienbrowser
   öffnen**. Bis 2.0.27 war `<media>/frieda` der Standard: Eine Reparaturmeldung bietet an, das dort Gespeicherte zu
   verschieben oder den Ordner bewusst zu behalten.
-- **Abmelden:** `icloud_unsubscribe` nutzt den Header `List-Unsubscribe`: zuerst Ein-Klick per https (RFC 8058), sonst
+- **Abmelden:** `mail_unsubscribe` nutzt den Header `List-Unsubscribe`: zuerst Ein-Klick per https (RFC 8058), sonst
   eine Abmelde-Mail (nur wenn Senden erlaubt ist; zählt zum Sende-Kontingent und braucht eine Freigabe, wenn Senden
   eine braucht). Links, die eine Webseite erfordern, bekommst du zum selbst Öffnen zurück.
 
@@ -332,12 +384,16 @@ die sich an ein Frieda-Konto hängen, dessen Verbindung und Leitplanken nutzen u
 
 ## Sicherheit
 
-- Nur ein **anwendungsspezifisches Passwort** wird verwendet; es ist jederzeit bei Apple widerrufbar und wird in
-  Diagnosedaten geschwärzt, ebenso Apple-ID, Absenderadresse, Kontobezeichnung, Empfänger-Freigabeliste,
+- **Passwort:** Wo der Anbieter es anbietet, ein App-Passwort (jederzeit beim Anbieter widerrufbar), sonst das
+  Mail-Passwort. Es wird in Diagnosedaten geschwärzt, ebenso Anmeldeadresse, eigene Server, Absenderadresse, Kontobezeichnung, Empfänger-Freigabeliste,
   Benachrichtigungsdienst, geschützte und verborgene Kalender und Postfächer, Anhang-Ordner und Kalendernamen.
-  Verbindungen gehen ausschließlich per TLS an Apple-Endpunkte, es gibt keine Telemetrie.
-  TLS bleibt Python und OpenSSL von Home Assistant überlassen: Der Post-Quanten-Hybrid-Schlüsseltausch
-  X25519MLKEM768 wird genutzt, wo Apple ihn anbietet (heute CalDAV und CardDAV; IMAP und SMTP noch X25519).
+  Verbindungen gehen ausschließlich verschlüsselt mit geprüftem Zertifikat an die Server des Anbieters, es gibt
+  keine Telemetrie. TLS bleibt Python und OpenSSL von Home Assistant überlassen: Der Post-Quanten-Hybrid-Schlüsseltausch
+  X25519MLKEM768 wird genutzt, wo der Anbieter ihn anbietet (bei Apple heute CalDAV und CardDAV).
+- **Kein Aussperren:** Lehnt der Anbieter das Passwort ab, meldet sich keine Verbindung des Kontos mehr an, bis du es
+  neu eingibst; so sperrt ein Anbieter das Konto nicht wegen wiederholter Fehlversuche.
+- **Konten vor Assistenten verbergen:** Die Option „Für Assistenten sichtbar“ nimmt ein Konto aus LLM-API und
+  MCP-Endpunkt; Frieda Postfach und das Panel arbeiten weiter damit.
 - **Installierte Dateien werden geprüft:** Jedes Release-Zip enthält `integrity.json`; weicht eine Datei der
   Integration vom Release ab (abgebrochener Download, halbes Update), nennt eine Reparatur sie.
   `scripts/verify_release.sh vX.Y.Z` prüft ein heruntergeladenes Release (Prüfsumme und signierte Herkunft).
@@ -359,7 +415,7 @@ die sich an ein Frieda-Konto hängen, dessen Verbindung und Leitplanken nutzen u
 - **Freigaben (Human-in-the-Loop, Optionen → Freigaben):** Senden, Löschen und Mail-Massenaktionen oberhalb einer
   Schwelle können geparkt statt ausgeführt werden. Home Assistant zeigt eine Benachrichtigung (optional ein Push mit
   Freigeben/Ablehnen-Buttons auf dem Handy), die Karte „Freigaben“ im Panel listet die Anfrage; nach Freigabe führt
-  Home Assistant die Aktion aus und die KI liest das Ergebnis mit `icloud_approval_status`. Anfragen verfallen nach
+  Home Assistant die Aktion aus und die KI liest das Ergebnis mit `frieda_approval_status` (vor 3.0 `icloud_approval_status`). Anfragen verfallen nach
   einstellbarer Zeit.
 - **Verzögertes Senden (Optionen → Freigaben, standardmäßig aus):** E-Mails von Assistenten warten einige Sekunden
   (z. B. 60), bevor sie rausgehen. Bis dahin zeigt die Karte „Freigaben“ sie mit „Jetzt senden“ und „Abbrechen“, die
@@ -416,8 +472,8 @@ automation:
 - Serientermine werden mit `python-dateutil` aufgelöst (RRULE, EXDATE, RDATE, verschobene Einzeltermine).
 - vCards werden mit einem eigenen, verlustfreien Parser bearbeitet: unbekannte Felder (Foto, Apple-Erweiterungen)
   bleiben beim Ändern erhalten.
-- IMAP über `aioimaplib` (eine serialisierte Verbindung mit automatischem Reconnect), SMTP über `aiosmtplib`
-  (STARTTLS, Port 587).
+- IMAP über `aioimaplib` (eine serialisierte Verbindung mit automatischem Reconnect, immer TLS), SMTP über
+  `aiosmtplib` (SSL/TLS oder STARTTLS, je nach Anbieter). Server und Fähigkeiten je Anbieter stehen in `providers.py`.
 - Der eigene MCP-Endpunkt (`mcp_http.py`) spricht den kleinen zustandslosen Teil des Protokolls selbst (`initialize`,
   `ping`, `tools/list`, `tools/call`) und braucht kein `mcp`-Paket. Eine neue Hauptversion dieses Pakets in Home
   Assistant kann Frieda so nicht mehr am Laden hindern (wie `mcp` 2.0 mit Home Assistant 2026.11 bei Frieda bis 2.0.24).
@@ -467,15 +523,18 @@ das Icon der Integration direkt laden. `--check` prüft in der CI, ob die Dateie
 Diese Integration ist mit erheblicher Unterstützung eines KI-Programmierassistenten (Claude von Anthropic) entstanden,
 auf Basis der Anforderungen und Entscheidungen des Maintainers. Jede Änderung ist durch die automatisierte Test-Suite
 und die oben beschriebenen Sicherheitsprüfungen abgedeckt; alle Releases wurden vom Maintainer gegen ein echtes
-iCloud-Konto geprüft. Fehler und Ideen bitte als GitHub-Issue melden – sie werden von einem Menschen gelesen.
+iCloud-Konto geprüft, die Anbieter seit 3.0 zusätzlich gegen echte Gmail- und Telekom-Konten. Fehler und Ideen bitte als GitHub-Issue melden – sie werden von einem Menschen gelesen.
 
 ## Rechtliche Hinweise
 
-Apple, iCloud, iPhone, iPad, Mac und macOS sind Marken von Apple Inc.; Home Assistant ist eine Marke der Open Home
+Apple, iCloud, iPhone, iPad, Mac und macOS sind Marken von Apple Inc.; Gmail ist eine Marke von Google LLC;
+Telekom und T-Online sind Marken der Deutschen Telekom AG; GMX und WEB.DE sind Marken der 1&1 Mail & Media GmbH;
+Outlook und Hotmail sind Marken der Microsoft Corporation; Home Assistant ist eine Marke der Open Home
 Foundation; „Model Context Protocol“ und „Claude“ sind Marken von Anthropic, PBC. **Dies ist ein unabhängiges
-Community-Projekt und steht in keiner Verbindung zu Apple, der Open Home Foundation, Nabu Casa, Anthropic oder HACS
-und wird von ihnen weder unterstützt noch empfohlen.** Die Nutzung von iCloud über diese Integration unterliegt den
-iCloud-Nutzungsbedingungen von Apple; für deren Einhaltung bist du verantwortlich. Die Software wird ohne Gewähr
+Community-Projekt und steht in keiner Verbindung zu Apple, Google, der Deutschen Telekom, 1&1, Microsoft, der Open
+Home Foundation, Nabu Casa, Anthropic oder HACS und wird von ihnen weder unterstützt noch empfohlen.** Die Nutzung
+deines Kontos über diese Integration unterliegt den Nutzungsbedingungen deines Anbieters; für deren Einhaltung bist
+du verantwortlich. Die Software wird ohne Gewähr
 bereitgestellt, liest und verändert in deinem Auftrag persönliche Daten und gibt sie an die von dir verbundenen
 KI-Clients weiter. Vollständige Hinweise, Drittlizenzen (u. a. das unter GPL-3.0 stehende `aioimaplib`) und
 Haftungsausschluss: [NOTICE.md](https://github.com/nadeo360/friedafetch/blob/main/NOTICE.md).
