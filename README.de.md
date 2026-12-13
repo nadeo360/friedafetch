@@ -199,7 +199,7 @@ nicht aus.
 | **URL** | `https://<home-assistant>/api/friedafetch` (bzw. `http://homeassistant.local:8123/api/friedafetch`) |
 | **Transport** | MCP Streamable HTTP, nur `POST` (kein SSE-Stream, `GET`/`DELETE` liefern `405`) |
 | **Auth** | Home-Assistant-Token als `Authorization: Bearer <token>` |
-| **Methoden** | `initialize`, `tools/list`, `tools/call` (Prompts/Ressourcen gibt es hier nicht) |
+| **Methoden** | `initialize`, `ping`, `tools/list`, `tools/call` (Prompts/Ressourcen gibt es hier nicht) |
 
 ### Token einrichten
 

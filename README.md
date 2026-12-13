@@ -177,30 +177,68 @@ announced so that an `approval_required` result is explained as "waiting for app
 
 ## Built-in MCP endpoint
 
-The integration serves its tools directly at **`POST /api/friedafetch`** (MCP Streamable HTTP, stateless) and
-authenticates with Home Assistant access tokens – no additional integration required. Accounts hidden from
-assistants are not served.
+The integration registers its own **MCP endpoint (Streamable HTTP)** that serves Frieda's tools directly –
+independent of the core integration `mcp_server` and without choosing an LLM API first. The endpoint is stateless
+(every request carries exactly one JSON-RPC message) and is active as soon as at least one account is loaded; without
+a loaded account it answers `404`. Accounts hidden from assistants are not served.
 
-1. In Home Assistant open your profile → **Security → Long-lived access tokens → Create token**.
-2. Configure the client with the URL `https://<your-home-assistant>/api/friedafetch` and the header
-   `Authorization: Bearer <token>`.
+| | |
+|---|---|
+| **URL** | `https://<home-assistant>/api/friedafetch` (or `http://homeassistant.local:8123/api/friedafetch`) |
+| **Transport** | MCP Streamable HTTP, `POST` only (no SSE stream, `GET`/`DELETE` answer `405`) |
+| **Auth** | Home Assistant token as `Authorization: Bearer <token>` |
+| **Methods** | `initialize`, `ping`, `tools/list`, `tools/call` (there are no prompts or resources here) |
 
-For Claude Code (`~/.claude.json`) or Claude Desktop (`claude_desktop_config.json`) this looks like:
+### Creating a token
 
-```json
-{
-  "mcpServers": {
-    "frieda": {
-      "type": "http",
-      "url": "https://<your-home-assistant>/api/friedafetch",
-      "headers": { "Authorization": "Bearer <token>" }
+1. In Home Assistant click your **profile** at the bottom left → tab **Security**.
+2. Under **Long-lived access tokens** click **Create token** and give it a name (e.g. `Claude Frieda`).
+3. **Copy the token right away** – it is shown only once. The token acts as the user who created it; no admin account
+   is needed.
+
+### Claude as a connector
+
+**Claude.ai / Claude Desktop (custom connector):** Settings → Connectors → **Add custom connector**, with the URL
+`https://<home-assistant>/api/friedafetch`. Claude.ai custom connectors currently require OAuth or an endpoint without
+authentication; a fixed bearer header cannot be stored there. There are two ways around this:
+
+- **Claude Code / Claude Desktop (local MCP configuration):** add an HTTP server with a header, e.g. in Claude Code:
+
+  ```bash
+  claude mcp add --transport http frieda https://<home-assistant>/api/friedafetch --header "Authorization: Bearer <token>"
+  ```
+
+  or in `claude_desktop_config.json` or `.mcp.json`:
+
+  ```json
+  {
+    "mcpServers": {
+      "frieda": {
+        "type": "http",
+        "url": "https://<home-assistant>/api/friedafetch",
+        "headers": { "Authorization": "Bearer <token>" }
+      }
     }
   }
-}
-```
+  ```
 
-`GET /api/friedafetch` answers with a short status (name, version, tool count). Server-initiated streams and
-sessions are not needed; every POST is handled on its own.
+- **Claude.ai custom connector with OAuth:** make Home Assistant reachable from outside over HTTPS (Nabu Casa or your
+  own reverse proxy) and put an OAuth-capable proxy in front that adds the bearer token – or use the core integration
+  `mcp_server` with `/api/mcp` instead, which Claude.ai connects to directly via OAuth.
+
+For Claude.ai, Home Assistant has to be reachable from the internet (HTTPS); for Claude Code/Desktop on the same
+network the local address is enough.
+
+### Other MCP clients
+
+Any client that speaks Streamable HTTP with its own `Authorization` header can use the endpoint. A quick test with
+`curl`:
+
+```bash
+curl -s -X POST https://<home-assistant>/api/friedafetch \
+  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -H "Accept: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
 
 ### Several accounts
 
@@ -211,6 +249,15 @@ the part of the address before the @ is added (`mail_search_gmail_anna`). Accoun
 the address before the @ as suffix. The tool description names label and provider, not the address. The prompt names each account with its
 provider and what it offers, e.g. "anna@example.com (Gmail: mail)". The LLM APIs are registered the same way (`friedafetch`, `friedafetch_work`), and
 the panel offers an account selector. Each account has its own options.
+
+### Notes
+
+- Tool errors (not found, authentication, conflict …) come back as an MCP result with `isError: true` and a JSON
+  object `{"error": …, "code": …}`, not as a JSON-RPC error.
+- Tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`) are included.
+- The integration's options (read-only, allow sending/deleting, tool groups) apply to this endpoint too.
+- Routes cannot be removed again in Home Assistant; after the last config entry is removed the endpoint therefore
+  answers `404` until an account is set up again.
 
 ## Tools
 
