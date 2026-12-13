@@ -49,7 +49,6 @@ class Provider:
     notes: bool = False  # the IMAP mailbox "Notes" (only iCloud)
     app_password: bool = True  # the provider has passwords for single apps (else: the account's own password)
     help_url: str = ""  # where the user gets the password for Frieda
-    max_connections: int = 10  # simultaneous IMAP connections Frieda may open (the provider's limit is higher)
 
 
 PROVIDERS: dict[str, Provider] = {
@@ -76,7 +75,6 @@ PROVIDERS: dict[str, Provider] = {
             "smtp.gmail.com",
             465,
             help_url="https://myaccount.google.com/apppasswords",
-            max_connections=8,  # Google allows 15 per account, shared with every other mail app
         ),
         Provider(
             "telekom",

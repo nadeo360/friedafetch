@@ -319,3 +319,34 @@ async def test_older_records_show_the_new_names(hass: HomeAssistant, hass_storag
     acc = usage._data["accounts"]["e1"]  # noqa: SLF001
     assert acc["tools"] == {"mail_search": 5}
     assert acc["last"]["tool"] == "mail_get"
+
+
+async def test_diagnostics_hide_an_own_server(hass: HomeAssistant, mail_login: AsyncMock) -> None:
+    import json  # noqa: PLC0415
+
+    from custom_components.friedafetch.diagnostics import async_get_config_entry_diagnostics  # noqa: PLC0415
+
+    entry = MockConfigEntry(
+        minor_version=2,
+        domain=DOMAIN,
+        title="ich@firma-beispiel.example",
+        unique_id="ich@firma-beispiel.example",
+        data={
+            CONF_PROVIDER: "other",
+            CONF_APPLE_ID: "ich@firma-beispiel.example",
+            CONF_APP_PASSWORD: PASSWORD,
+            CONF_IMAP_HOST: "imap.firma-beispiel.example",
+            CONF_SMTP_HOST: "smtp.firma-beispiel.example",
+        },
+        options={},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    text = json.dumps(diag)
+    assert "firma-beispiel" not in text
+    assert PASSWORD not in text
+    assert diag["provider"] == "other"
+    assert diag["features"] == ["mail"]
+    assert diag["calendars"] == "the provider has no calendars"
