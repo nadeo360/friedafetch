@@ -4,7 +4,7 @@ export const I18N = {
   de: {
     title: "Frieda",
     loading: "Lade …",
-    noAccount: "Kein iCloud-Konto eingerichtet.",
+    noAccount: "Kein Konto eingerichtet.",
     accounts: "Konten",
     accountReadOnly: "Nur-Lesen",
     accountNoMail: "Mail-Tools deaktiviert",
@@ -166,7 +166,7 @@ export const I18N = {
     colResult: "Ergebnis",
     // activity
     activity: "Änderungsprotokoll",
-    activityHint: "Alles, was Frieda in deinem iCloud-Konto verändert hat – durch KI-Clients oder Postfach-Regeln. Reine Lesezugriffe stehen nur in der Nutzung.",
+    activityHint: "Alles, was Frieda in deinen Konten verändert hat – durch KI-Clients oder Postfach-Regeln. Reine Lesezugriffe stehen nur in der Nutzung.",
     noActivity: "Noch keine Änderungen protokolliert.",
     noMatch: "Keine Einträge für diesen Filter.",
     clearLog: "Protokoll leeren",
@@ -223,7 +223,7 @@ export const I18N = {
   en: {
     title: "Frieda",
     loading: "Loading …",
-    noAccount: "No iCloud account configured.",
+    noAccount: "No account configured.",
     accounts: "Accounts",
     accountReadOnly: "read-only",
     accountNoMail: "mail tools disabled",
@@ -381,7 +381,7 @@ export const I18N = {
     colDetails: "Details",
     colResult: "Result",
     activity: "Change log",
-    activityHint: "Everything Frieda changed in your iCloud account – by AI clients or inbox rules. Read-only calls only appear in the usage.",
+    activityHint: "Everything Frieda changed in your accounts – by AI clients or inbox rules. Read-only calls only appear in the usage.",
     noActivity: "No changes logged yet.",
     noMatch: "No entries for this filter.",
     clearLog: "Clear log",
