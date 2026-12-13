@@ -609,11 +609,18 @@ const WIDGET_STYLE = `
   .tabsbar button[role="tab"]:hover { opacity: 1; }
   .tabsbar button[role="tab"]:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -4px; border-radius: 6px; }
   .tabsbar .tbadge { font-size: 11px; font-weight: 600; line-height: 16px; min-width: 16px; padding: 0 5px; box-sizing: border-box; text-align: center; border-radius: 8px; background: var(--primary-color); color: var(--text-primary-color, #fff); }
+  /* phones: the tabs at the bottom, within reach of the thumb (the same in every panel) */
   @media (max-width: 600px) {
-    .tabsbar { gap: 0; padding: 0 4px; }
-    .tabsbar button[role="tab"] { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 8px 2px 6px; font-size: 12px; --mdc-icon-size: 20px; }
-    .tabsbar .tl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tabsbar .tbadge { position: absolute; top: 4px; left: calc(50% + 6px); }
+    .tabsbar { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; justify-content: space-around; gap: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)); background: var(--card-background-color, #fff); color: var(--primary-text-color); border-top: 1px solid var(--divider-color, #e0e0e0); border-bottom: 0; box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
+    .tabsbar button[role="tab"] { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 2px; min-height: 52px; border-bottom: 0; border-radius: 12px; font-size: 11px; opacity: .7; --mdc-icon-size: 22px; }
+    .tabsbar button[role="tab"] .tl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tabsbar button[role="tab"][aria-selected="true"] { color: var(--primary-color); opacity: 1; background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
+    .tabsbar .tbadge { position: absolute; top: 4px; right: calc(50% - 22px); }
+    .tabsbar ~ .content { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (max-width: 600px) and (max-height: 760px) {
+    .tabsbar button[role="tab"] { min-height: 46px; padding: 4px 2px; font-size: 10.5px; --mdc-icon-size: 20px; }
+    .tabsbar ~ .content { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
   }
   ha-icon { --mdc-icon-size: 18px; display: inline-flex; flex: none; width: var(--mdc-icon-size); height: var(--mdc-icon-size); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
