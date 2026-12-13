@@ -23,7 +23,8 @@ jobs:
       - run: ruff format --check custom_components tests tools/preview
 
   tests:
-    name: pytest against Home Assistant ${{ matrix.ha }}
+    # the name carries no version: it is a required check on main and must not change when Dependabot moves the pin
+    name: pytest against Home Assistant ${{ matrix.channel }}
     runs-on: ubuntu-latest
     continue-on-error: ${{ matrix.ha == 'next' }}
     strategy:
@@ -33,10 +34,13 @@ jobs:
         # warning: Dependabot moves it on as the test plugin follows; it may fail without blocking; newest-ha.yml does not wait)
         include:
           - ha: "2026.10.4"
+            channel: release
             lock: requirements/test.txt
           - ha: minimum
+            channel: minimum
             lock: requirements/ha-minimum/test.txt
           - ha: next
+            channel: next
             lock: requirements/ha-next/test.txt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
