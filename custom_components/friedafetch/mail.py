@@ -144,6 +144,13 @@ def parse_message(data: bytes) -> Message:
     return email.message_from_bytes(data, policy=policy.default)
 
 
+def _eml_filename(subject: str) -> str:
+    """A safe file name for a forwarded message: its subject (shortened) with .eml."""
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", subject)
+    name = re.sub(r"\s+", " ", name).strip(" .")[:80].rstrip(" .")
+    return f"{name or 'message'}.eml"
+
+
 def _raw_values(msg: Message, name: str) -> list[str]:
     """Header values exactly as received, without the (sometimes crashing) structured parsing of the policy.
 
@@ -1206,7 +1213,9 @@ class ICloudMail:
         msg.set_content(
             f"{note}\n\n---------- Forwarded message ----------\nFrom: {sender}\nDate: {when}\nSubject: {subject}\n".lstrip()
         )
-        msg.add_attachment(original.as_bytes(policy=policy.SMTP), maintype="message", subtype="rfc822")
+        # Attach the parsed message, not its bytes: bytes would go out base64 encoded, which RFC 2046 forbids for
+        # message/rfc822, and mail clients then show the forwarded mail as empty.
+        msg.add_attachment(original, filename=_eml_filename(subject))
         sent_box = await self._deliver(msg, list(to))
         return {"message_id": msg["Message-ID"], "to": list(to), "subject": msg["Subject"], "stored_in": sent_box}
 

@@ -52,6 +52,35 @@ async def test_forward_attaches_the_original_and_marks_the_copy() -> None:
     parts = list(parsed.iter_parts())  # type: ignore[union-attr]
     assert "Rule: invoices" in parts[0].get_content() and "shop@example.org" in parts[0].get_content()
     assert parts[1].get_content_type() == "message/rfc822"
+    # RFC 2046 forbids base64 for message/rfc822; mail clients then show the forwarded mail as empty.
+    assert parts[1]["Content-Transfer-Encoding"] in (None, "7bit", "8bit")
+    assert parts[1].get_filename() == "Your invoice.eml"
+    inner = parts[1].get_content()
+    assert inner["Subject"] == "Your invoice" and inner.get_content().strip() == "Hello"
+
+
+async def test_forward_keeps_an_html_only_original_readable() -> None:
+    mail = _mail()
+    original = EmailMessage()
+    original["From"] = "Roblox <noreply@example.org>"
+    original["Subject"] = "Neue Anmeldung: Ä/Ö?"
+    original.set_content("<p>Grüße aus dem Spiel</p>", subtype="html")
+    sent: list[EmailMessage] = []
+
+    async def deliver(msg, recipients):
+        sent.append(msg)
+        return None
+
+    with (
+        patch.object(mail, "async_fetch_raw", AsyncMock(return_value=(None, original))),
+        patch.object(mail, "_deliver", deliver),
+    ):
+        await mail.async_forward("INBOX", 8, ["anna@example.com"])
+    parsed = message_from_bytes(sent[0].as_bytes(), policy=policy.default)
+    attached = list(parsed.iter_parts())[1]  # type: ignore[union-attr]
+    assert attached["Content-Transfer-Encoding"] != "base64"
+    assert attached.get_filename() == "Neue Anmeldung Ä Ö.eml"
+    assert "Grüße aus dem Spiel" in attached.get_content().get_content()
 
 
 async def test_a_forwarded_message_is_not_forwarded_again() -> None:
