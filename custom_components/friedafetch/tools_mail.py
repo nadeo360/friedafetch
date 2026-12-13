@@ -18,7 +18,7 @@ from .const import (
     DEFAULT_READ_ONLY,
     MAX_RESULTS_LIMIT,
 )
-from .guard import QUOTA_MAIL_MODIFY, QUOTA_MAIL_SEND
+from .guard import QUOTA_MAIL_MODIFY, QUOTA_MAIL_SEND, PolicyError
 from .insights import mailbox_stats
 from .mail import list_unsubscribe
 from .schema import vol
@@ -106,6 +106,36 @@ class GetMail(ICloudTool):
         )
 
 
+async def check_sending(clients: Any, to: list[str], cc: list[str] | None = None, bcc: list[str] | None = None) -> None:
+    """The hourly send quota and the recipients policy (raises PolicyError), for every way Frieda sends."""
+    guard = clients.guard
+    guard.check_quota(QUOTA_MAIL_SEND)
+    known: set[str] | None = None
+    # without contacts at the provider nobody is known: the policy then leaves only the allowlist
+    if guard.requires_contacts and "contacts" in clients.features:
+        known = {
+            e["value"]
+            for c in await clients.carddav.async_search(None, limit=100000)
+            for e in c.get("emails", [])
+            if e.get("value")
+        }
+    guard.check_recipients(to, cc, bcc, known)
+
+
+async def async_checked_forward(
+    clients: Any, mailbox: str, uid: int, to: list[str], *, note: str = ""
+) -> dict[str, Any]:
+    """Forward a message on behalf of an extension (Frieda Postfach's rules), under the same rules as mail_send:
+    sending must be allowed in the options, and the send quota and recipients policy apply."""
+    opts = clients.options
+    if opts.get(CONF_READ_ONLY, DEFAULT_READ_ONLY) or not opts.get(CONF_ALLOW_SEND_MAIL, DEFAULT_ALLOW_SEND_MAIL):
+        raise PolicyError("Sending e-mail is switched off in the options of this account")
+    await check_sending(clients, list(to))
+    result = await clients.mail.async_forward(mailbox, uid, list(to), note=note)
+    clients.guard.consume(QUOTA_MAIL_SEND)
+    return result
+
+
 class SendMail(ICloudTool):
     name = "mail_send"
     feature = "mail"
@@ -132,18 +162,7 @@ class SendMail(ICloudTool):
     async def precheck(self, hass, args):
         if not args.get("subject") and args.get("reply_to_uid") is None:
             raise ValueError("subject is required for a new e-mail")
-        guard = self.clients.guard
-        guard.check_quota(QUOTA_MAIL_SEND)
-        known: set[str] | None = None
-        # without contacts at the provider nobody is known: the policy then leaves only the allowlist
-        if guard.requires_contacts and "contacts" in self.clients.features:
-            known = {
-                e["value"]
-                for c in await self.clients.carddav.async_search(None, limit=100000)
-                for e in c.get("emails", [])
-                if e.get("value")
-            }
-        guard.check_recipients(args.get("to") or [], args.get("cc"), args.get("bcc"), known)
+        await check_sending(self.clients, args.get("to") or [], args.get("cc"), args.get("bcc"))
         if args.get("reply_to_uid") is not None:
             self._mailbox(args, "reply_to_mailbox")
 

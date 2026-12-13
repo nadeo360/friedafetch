@@ -58,6 +58,10 @@ class MailboxNotFound(MailError):
     """Mailbox not found."""
 
 
+class ForwardLoopError(MailError):
+    """A message that Frieda forwarded is not forwarded again (two rules could pass it back and forth)."""
+
+
 class MessageNotFound(MailError):
     """Message not found."""
 
@@ -1157,7 +1161,57 @@ class ICloudMail:
             text = body if quoted is None else f"{body}\n\n{quoted}"
             msg.set_content(text)
             msg.add_alternative(text_to_html(text), subtype="html")
-        recipients = [*to, *(cc or []), *(bcc or [])]
+        sent_box = await self._deliver(msg, [*to, *(cc or []), *(bcc or [])])
+        if reply_to_uid is not None:
+            try:
+
+                async def op(client: aioimaplib.IMAP4_SSL) -> None:
+                    await self._select(client, reply_to_mailbox or "INBOX")
+                    await client.uid("store", str(reply_to_uid), "+FLAGS.SILENT", "(\\Answered)")
+
+                await self._run(op)
+            except MailError:
+                pass
+        return {
+            "message_id": msg["Message-ID"],
+            "to": to,
+            "cc": cc or [],
+            "bcc": bcc or [],
+            "subject": msg["Subject"],
+            "stored_in": sent_box,
+        }
+
+    async def async_forward(self, mailbox: str, uid: int, to: list[str], *, note: str = "") -> dict[str, Any]:
+        """Forward a message unchanged, as an attachment (message/rfc822), with a short note as the text.
+
+        The forwarded mail carries ``X-Frieda-Forwarded`` so that rules can recognise it and never forward it again.
+        """
+        if not to:
+            raise MailError("At least one recipient is required")
+        _, original = await self.async_fetch_raw(mailbox, uid)
+        if original.get("X-Frieda-Forwarded"):
+            raise ForwardLoopError("This message was forwarded by Frieda already; it is not forwarded again")
+        subject = header_text(original, "Subject") or ""
+        msg = EmailMessage(policy=policy.SMTP)
+        msg["From"] = self.from_address
+        msg["To"] = ", ".join(to)
+        msg["Subject"] = subject if subject[:4].lower() in ("fwd:", "wg: ") else f"Fwd: {subject}".strip()
+        msg["Date"] = format_datetime(datetime.now(UTC))
+        msg["Message-ID"] = make_msgid(domain=self.from_address.split("@")[-1] or "icloud.com")
+        msg["X-Frieda-Forwarded"] = "1"
+        if orig_id := header_text(original, "Message-ID"):
+            msg["References"] = orig_id
+        sender = header_text(original, "From") or ""
+        when = header_text(original, "Date") or ""
+        msg.set_content(
+            f"{note}\n\n---------- Forwarded message ----------\nFrom: {sender}\nDate: {when}\nSubject: {subject}\n".lstrip()
+        )
+        msg.add_attachment(original.as_bytes(policy=policy.SMTP), maintype="message", subtype="rfc822")
+        sent_box = await self._deliver(msg, list(to))
+        return {"message_id": msg["Message-ID"], "to": list(to), "subject": msg["Subject"], "stored_in": sent_box}
+
+    async def _deliver(self, msg: EmailMessage, recipients: list[str]) -> str | None:
+        """Send over SMTP and keep a copy in the sent folder (if the account has one); returns that folder."""
         try:
             await aiosmtplib.send(
                 msg,
@@ -1182,21 +1236,4 @@ class ICloudMail:
                 await self.async_append(sent_box, msg.as_bytes())
             except MailError as err:
                 _LOGGER.debug("Could not store sent message: %s", err)
-        if reply_to_uid is not None:
-            try:
-
-                async def op(client: aioimaplib.IMAP4_SSL) -> None:
-                    await self._select(client, reply_to_mailbox or "INBOX")
-                    await client.uid("store", str(reply_to_uid), "+FLAGS.SILENT", "(\\Answered)")
-
-                await self._run(op)
-            except MailError:
-                pass
-        return {
-            "message_id": msg["Message-ID"],
-            "to": to,
-            "cc": cc or [],
-            "bcc": bcc or [],
-            "subject": msg["Subject"],
-            "stored_in": sent_box,
-        }
+        return sent_box
