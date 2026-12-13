@@ -3,14 +3,39 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from contextvars import ContextVar
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, async_get_hass_or_none
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import slugify
 
-from .const import CONF_ACCOUNT_LABEL, CONF_APPLE_ID, CONF_DISPLAY_NAME, CONF_LEGACY_TOOL_NAMES, DOMAIN
+from .const import CONF_ACCOUNT_LABEL, CONF_APPLE_ID, CONF_DISPLAY_NAME, CONF_LEGACY_TOOL_NAMES, CONF_OWNERS, DOMAIN
 from .providers import provider_id, provider_name
+
+# the Home Assistant user a tool call runs for (set around every tool call, see tool_base)
+CALLER: ContextVar[str | None] = ContextVar("friedafetch_caller", default=None)
+
+
+def owners(entry: ConfigEntry) -> list[str]:
+    """The Home Assistant users the account belongs to (ids); empty: it belongs to everyone."""
+    value = entry.options.get(CONF_OWNERS) or []
+    return [str(v) for v in value if v] if isinstance(value, list) else []
+
+
+def belongs_to(entry: ConfigEntry, user_id: str | None, *, strict: bool = False) -> bool:
+    """Whether an assistant acting for ``user_id`` may use the account.
+
+    An account without owners belongs to everyone (as before owners existed), unless ``strict``: then only accounts
+    that name the user count (a non-admin user on an admin-only endpoint). ``None`` is Home Assistant itself (an
+    automation or script without a user); it keeps every account, since no person is asking.
+    """
+    names = owners(entry)
+    if user_id is None:
+        return not strict
+    if not names:
+        return not strict
+    return user_id in names
 
 
 def _local_part(entry: ConfigEntry) -> str:

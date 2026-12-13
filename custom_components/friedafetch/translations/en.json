@@ -104,7 +104,8 @@
           "from_address": "Sender address",
           "attachments_dir": "Attachment folder",
           "expose_to_assistants": "Visible to assistants",
-          "legacy_tool_names": "Keep the old tool names (icloud_…)"
+          "legacy_tool_names": "Keep the old tool names (icloud_…)",
+          "owners": "Belongs to"
         },
         "data_description": {
           "display_name": "What the account is called in the panels of Frieda, Frieda Postfach and Drop It and in their device names, e.g. “Anna's iCloud”. The tool names the AI sees stay as they are. Empty: account label or provider.",
@@ -115,7 +116,8 @@
           "from_address": "For outgoing e-mails.",
           "attachments_dir": "Empty = a folder of its own, `frieda_attachments` in the configuration folder, which the media browser does not show. If you pick a folder inside a media folder (such as /media/frieda), every Home Assistant user can open the attachments there in the media browser.",
           "expose_to_assistants": "Off: no assistant and no MCP client sees this account. Frieda Postfach and the panel keep working with it, e.g. for a work mailbox no AI should read.",
-          "legacy_tool_names": "Accounts from before Frieda 3.0 keep names like icloud_search_mail until you switch this off. Then the tools are called mail_search, calendar_list_events and so on; MCP clients ask for their permissions once more."
+          "legacy_tool_names": "Accounts from before Frieda 3.0 keep names like icloud_search_mail until you switch this off. Then the tools are called mail_search, calendar_list_events and so on; MCP clients ask for their permissions once more.",
+          "owners": "The Home Assistant users whose assistants see this account (MCP endpoint with their token, and Assist). Empty: every user. Anyone not selected sees neither the account's tools nor its data. A user without admin rights may reach their own accounts even with \"MCP endpoint for admins only\"."
         }
       },
       "security": {

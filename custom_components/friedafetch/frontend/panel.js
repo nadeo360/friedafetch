@@ -426,6 +426,7 @@ class FriedaPanel extends HTMLElement {
         return `<li class="acc ${tk.exists ? "" : "gone"}">
           <div class="acc-head"><span class="dot ${fresh ? "" : "off"}"></span><strong class="nm">${esc(name)}</strong><span class="badge ${tk.limited ? "" : "warn"}">${esc(state)}</span><span class="muted seen">${esc(tk.last_seen ? fmt(t.clientSeen, this._rel(tk.last_seen)) : "")}</span></div>
           ${who ? `<div class="muted acc-who">${esc(who)}</div>` : ""}
+          ${tk.exists ? `<div class="muted acc-who">${esc(fmt(t.accAccounts, tk.all_accounts ? t.accAccountsAll : tk.accounts.length ? tk.accounts.join(", ") : t.accAccountsNone))}</div>` : ""}
           ${tk.exists ? `<div class="acc-scopes" role="group" aria-label="${esc(fmt(t.accScopesOf, name))}"><span class="accsw fixed"><ha-icon icon="mdi:check"></ha-icon><span>${esc(t.scope.read)}</span></span>${switches}</div>` : `<div class="line"><span class="muted">${esc(t.accGoneHint)}</span><button class="link small" data-action="access-forget" data-token="${id}" ${off}>${esc(t.accForget)}</button></div>`}
         </li>`;
       })

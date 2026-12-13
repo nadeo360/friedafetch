@@ -104,7 +104,8 @@
           "from_address": "Absenderadresse",
           "attachments_dir": "Ordner für Anhänge",
           "expose_to_assistants": "Für Assistenten sichtbar",
-          "legacy_tool_names": "Alte Werkzeugnamen (icloud_…) beibehalten"
+          "legacy_tool_names": "Alte Werkzeugnamen (icloud_…) beibehalten",
+          "owners": "Gehört zu"
         },
         "data_description": {
           "display_name": "Wie das Konto in den Panels von Frieda, Frieda Postfach und Drop It und in deren Gerätenamen heißt, z. B. „Annas iCloud“. Die Werkzeugnamen für die KI ändern sich dadurch nicht. Leer: Kontobezeichnung oder Anbieter.",
@@ -115,7 +116,8 @@
           "from_address": "Für ausgehende E-Mails.",
           "attachments_dir": "Leer = ein eigener Ordner, `frieda_attachments` im Konfigurationsordner, den der Medienbrowser nicht zeigt. Wählst du einen Ordner in einem Medienordner (etwa /media/frieda), kann jeder Home-Assistant-Nutzer die Anhänge dort im Medienbrowser öffnen.",
           "expose_to_assistants": "Aus: Kein Assistent und kein MCP-Client sieht dieses Konto. Frieda Postfach und das Panel arbeiten weiter damit, etwa für ein Arbeitspostfach, das keine KI lesen soll.",
-          "legacy_tool_names": "Konten von vor Frieda 3.0 behalten die Namen wie icloud_search_mail, bis du hier ausschaltest. Danach heißen die Werkzeuge mail_search, calendar_list_events usw.; MCP-Clients fragen ihre Berechtigungen dann einmal neu ab."
+          "legacy_tool_names": "Konten von vor Frieda 3.0 behalten die Namen wie icloud_search_mail, bis du hier ausschaltest. Danach heißen die Werkzeuge mail_search, calendar_list_events usw.; MCP-Clients fragen ihre Berechtigungen dann einmal neu ab.",
+          "owners": "Die Home-Assistant-Benutzer, deren Assistenten dieses Konto sehen (MCP-Zugang mit ihrem Token und Assist). Leer: alle Benutzer. Wer nicht ausgewählt ist, sieht weder die Werkzeuge noch die Daten des Kontos. Ein Benutzer ohne Admin-Rechte darf trotz „MCP-Endpunkt nur für Admins“ an seine eigenen Konten."
         }
       },
       "security": {

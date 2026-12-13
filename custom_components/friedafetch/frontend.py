@@ -36,7 +36,15 @@ from .const import (
 )
 from .live import SIGNAL_PANEL
 from .mail import MailError
-from .mcp_http import DATA_MCP_HTTP, READONLY_API, STREAMABLE_API, async_served_tools
+from .mcp_http import (
+    DATA_MCP_HTTP,
+    READONLY_API,
+    STREAMABLE_API,
+    Caller,
+    async_served_tools,
+    endpoint_admin_only,
+    endpoint_entries,
+)
 from .schema import vol
 from .usage import async_get_usage
 
@@ -402,9 +410,20 @@ async def ws_access_list(hass: HomeAssistant, connection: websocket_api.ActiveCo
     counts = {scope: 0 for scope in SCOPES}
     for served in async_served_tools(hass):
         counts[tool_scope(served.tool)] += 1
-    connection.send_result(
-        msg["id"], {"tokens": access.tokens(), "new_read_only": access.new_read_only, "scopes": counts}
-    )
+    tokens = access.tokens()
+    exposed = endpoint_entries(hass)
+    names = display_names(hass, exposed)
+    admin_only = endpoint_admin_only(hass)
+    for token in tokens:
+        # the accounts this token's person sees on the endpoint (see "Belongs to" in the account options)
+        if token["exists"]:
+            caller = Caller(token["user_id"], strict=admin_only and not token["admin"])
+            token["accounts"] = [names[e.entry_id] for e in exposed if caller.may_use(e)]
+        else:
+            token["accounts"] = []
+        token["all_accounts"] = len(token["accounts"]) == len(exposed)
+        token.pop("user_id", None)
+    connection.send_result(msg["id"], {"tokens": tokens, "new_read_only": access.new_read_only, "scopes": counts})
 
 
 @websocket_api.websocket_command(

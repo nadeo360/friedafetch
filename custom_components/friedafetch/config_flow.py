@@ -20,6 +20,7 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -62,6 +63,7 @@ from .const import (
     CONF_LIMIT_MAIL_MODIFY,
     CONF_LIMIT_MAIL_SEND,
     CONF_MAX_RESULTS,
+    CONF_OWNERS,
     CONF_PROTECTED_CALENDARS,
     CONF_PROTECTED_MAILBOXES,
     CONF_READ_ONLY,
@@ -417,6 +419,12 @@ class ICloudMcpConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
+async def _people(hass: HomeAssistant) -> dict[str, str]:
+    """The Home Assistant users an account can belong to (id: name), by name; no system users."""
+    users = [u for u in await hass.auth.async_get_users() if not u.system_generated and u.is_active]
+    return {u.id: u.name or u.id for u in sorted(users, key=lambda u: (u.name or "").casefold())}
+
+
 class ICloudMcpOptionsFlow(OptionsFlow):
     """Options in three groups: tools, security guard rails, rules."""
 
@@ -434,6 +442,8 @@ class ICloudMcpOptionsFlow(OptionsFlow):
             user_input[CONF_ACCOUNT_LABEL] = slugify(str(user_input.get(CONF_ACCOUNT_LABEL) or ""), separator="_")
             name = " ".join(str(user_input.get(CONF_DISPLAY_NAME) or "").split())[:DISPLAY_NAME_MAX]
             user_input[CONF_DISPLAY_NAME] = name
+            # an empty choice is no key at all: without this the old owners would stay
+            user_input[CONF_OWNERS] = [str(u) for u in user_input.get(CONF_OWNERS) or []]
             if name != self.config_entry.options.get(CONF_DISPLAY_NAME, ""):
                 # the name lives here from now on: the modules' devices take it, names given to them by hand go
                 clear_device_names(self.hass, self.config_entry.entry_id)
@@ -447,6 +457,7 @@ class ICloudMcpOptionsFlow(OptionsFlow):
                 return self._save(user_input)
         opts = {**self.config_entry.options, **(user_input or {})}
         data = self.config_entry.data
+        people = await _people(self.hass)
         schema = vol.Schema(
             {
                 # calendar, contacts and notes only where the provider has them
@@ -481,6 +492,16 @@ class ICloudMcpOptionsFlow(OptionsFlow):
                     else {}
                 ),
                 vol.Required(CONF_EXPOSE, default=opts.get(CONF_EXPOSE, DEFAULT_EXPOSE)): BooleanSelector(),
+                vol.Optional(
+                    CONF_OWNERS,
+                    description={"suggested_value": [u for u in opts.get(CONF_OWNERS) or [] if u in people]},
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[SelectOptionDict(value=uid, label=name) for uid, name in people.items()],
+                        multiple=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
                 vol.Required(
                     CONF_LEGACY_TOOL_NAMES, default=opts.get(CONF_LEGACY_TOOL_NAMES, DEFAULT_LEGACY_TOOL_NAMES)
                 ): BooleanSelector(),

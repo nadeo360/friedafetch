@@ -26,6 +26,7 @@ CONF_ALLOW_SEND_MAIL = "allow_send_mail"
 CONF_ALLOW_DELETE = "allow_delete"
 CONF_MAX_RESULTS = "max_results"
 CONF_EXPOSE = "expose_to_assistants"  # off: the account serves Frieda Postfach and the panel, no assistant sees it
+CONF_OWNERS = "owners"  # Home Assistant user ids the account belongs to; empty: every user
 CONF_LEGACY_TOOL_NAMES = "legacy_tool_names"  # the tools keep their names from before 3.0 (icloud_…)
 
 DEFAULT_ENABLE_CALENDAR = True

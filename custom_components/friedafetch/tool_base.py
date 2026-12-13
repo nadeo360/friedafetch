@@ -13,6 +13,7 @@ from homeassistant.helpers import llm
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType
 
+from .accounts import CALLER, belongs_to
 from .approvals import ApprovalManager
 from .attachments import AttachmentError, AttachmentStore
 from .audit import AuditLog
@@ -225,7 +226,16 @@ class ICloudTool(llm.Tool):
     async def async_call(
         self, hass: HomeAssistant, tool_input: llm.ToolInput, llm_context: llm.LLMContext
     ) -> llm.ToolResult | JsonObjectType:
-        result = await self._async_call(hass, tool_input, llm_context)
+        user_id = getattr(getattr(llm_context, "context", None), "user_id", None)
+        entry = hass.config_entries.async_get_entry(self.clients.entry_id) if self.clients.entry_id else None
+        if entry is not None and not belongs_to(entry, user_id):
+            # the listing already leaves the account out; this holds for any other way a call gets here
+            return _result({"error": "This account belongs to someone else", "code": "not_permitted"}, error=True)
+        token = CALLER.set(user_id)
+        try:
+            result = await self._async_call(hass, tool_input, llm_context)
+        finally:
+            CALLER.reset(token)
         await self._count(result, llm_context)
         return result
 

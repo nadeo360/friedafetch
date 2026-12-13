@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import llm
 from homeassistant.util import dt as dt_util
 
+from .accounts import CALLER, belongs_to
 from .approvals import ApprovalError
 from .const import (
     CONF_ALLOW_DELETE,
@@ -107,10 +108,12 @@ class ApprovalStatus(ICloudTool):
         except ApprovalError as err:
             # On the MCP endpoint a further account's status tool carries a suffix, but the approval message names
             # the plain one: look the (random, unguessable) request id up in the other accounts that assistants
-            # may see. Hidden accounts stay out.
+            # may see. Hidden accounts stay out, and so do the accounts of other people.
             for entry in hass.config_entries.async_loaded_entries(DOMAIN):
                 other = getattr(entry.runtime_data, "approvals", None)
                 if other is None or other is own or not entry.options.get(CONF_EXPOSE, DEFAULT_EXPOSE):
+                    continue
+                if not belongs_to(entry, CALLER.get()):  # nor someone else's
                     continue
                 try:
                     return other.status(args["request_id"])
@@ -297,6 +300,16 @@ class ICloudLLMAPI(llm.API):
 
     async def async_get_api_instance(self, llm_context: llm.LLMContext) -> llm.APIInstance:
         now = dt_util.now()
+        user_id = getattr(getattr(llm_context, "context", None), "user_id", None)
+        entry = self.hass.config_entries.async_get_entry(self.clients.entry_id) if self.clients.entry_id else None
+        if entry is not None and not belongs_to(entry, user_id):
+            # Assist for someone the account does not belong to: no tools, and the prompt says why
+            return llm.APIInstance(
+                api=self,
+                api_prompt="This account belongs to another person; its mail, calendars and contacts are not available.",
+                llm_context=llm_context,
+                tools=[],
+            )
         prompt = api_prompt(
             [(self.account or "(default)", self.clients)],
             tz=now.tzname() or str(now.tzinfo),

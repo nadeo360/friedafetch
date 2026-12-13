@@ -44,7 +44,7 @@ from homeassistant.helpers import llm
 from homeassistant.util import dt as dt_util
 
 from .access import READ_ONLY, async_get_access, tool_scope
-from .accounts import account_label
+from .accounts import account_label, belongs_to
 from .const import (
     CONF_APPLE_ID,
     CONF_ENDPOINT_ADMIN_ONLY,
@@ -84,6 +84,18 @@ class MCPHttpData:
     registered: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class Caller:
+    """The Home Assistant user an endpoint request comes from. ``strict``: only accounts that name the user (a
+    non-admin user on an endpoint restricted to admins)."""
+
+    user_id: str | None
+    strict: bool = False
+
+    def may_use(self, entry: ConfigEntry) -> bool:
+        return belongs_to(entry, self.user_id, strict=self.strict)
+
+
 @dataclass(slots=True)
 class ServedTool:
     """A tool as it is exposed on the endpoint (name may be namespaced per account)."""
@@ -104,6 +116,15 @@ class ServedTool:
 
 
 # --------------------------------------------------------------------------- tools
+
+
+def endpoint_entries(hass: HomeAssistant) -> list[ConfigEntry]:
+    """The accounts assistants may see at all (before asking whose they are), oldest first."""
+    return _loaded_entries(hass)
+
+
+def endpoint_admin_only(hass: HomeAssistant) -> bool:
+    return _admin_only(hass)
 
 
 def _loaded_entries(hass: HomeAssistant) -> list[ConfigEntry]:
@@ -130,14 +151,19 @@ def _is_read_only(tool: Any) -> bool:
 
 @callback
 def async_served_tools(
-    hass: HomeAssistant, profile: str = "full", scopes: frozenset[str] | None = None
+    hass: HomeAssistant,
+    profile: str = "full",
+    scopes: frozenset[str] | None = None,
+    caller: Caller | None = None,
 ) -> list[ServedTool]:
     """Collect the tools of all loaded entries.
 
     With one account the tools keep their plain names. With several accounts
     the oldest entry keeps the plain names and every further entry gets a
     suffix derived from its account label (options) or Apple ID so that names stay unique. With ``scopes`` only
-    the tools of those areas are served (the rights of the access token, see access.py).
+    the tools of those areas are served (the rights of the access token, see access.py). With ``caller`` only the
+    accounts that belong to that user are served; the names are the same for everyone, so a tool keeps its name
+    whoever asks.
     """
     served: list[ServedTool] = []
     used: set[str] = set()
@@ -146,6 +172,8 @@ def async_served_tools(
         if suffix in used:  # two accounts with the same label: no tool name may point at two accounts
             suffix = f"{suffix or '_'}_{entry.entry_id[-6:].lower()}".replace("__", "_")
         used.add(suffix)
+        if caller is not None and not caller.may_use(entry):
+            continue
         for tool in build_tools(entry.runtime_data):
             if profile == "readonly" and not _is_read_only(tool):
                 continue
@@ -222,16 +250,16 @@ async def async_call_served_tool(
 # --------------------------------------------------------------------------- server
 
 
-def _instructions(hass: HomeAssistant, profile: str = "full") -> str:
+def _instructions(hass: HomeAssistant, profile: str = "full", caller: Caller | None = None) -> str:
     now = dt_util.now()
+    entries = [e for e in _loaded_entries(hass) if caller is None or caller.may_use(e)]
     prompt = api_prompt(
-        [(e.data.get(CONF_APPLE_ID, ""), e.runtime_data) for e in _loaded_entries(hass)],
+        [(e.data.get(CONF_APPLE_ID, ""), e.runtime_data) for e in entries],
         tz=now.tzname() or str(now.tzinfo),
         now=now.isoformat(timespec="minutes"),
     )
     if profile == "readonly":
         return prompt + " This endpoint is read-only: no tool here can change anything."
-    entries = _loaded_entries(hass)
     for entry in entries:
         hints = capability_hints(
             entry.runtime_data.options,
@@ -244,16 +272,22 @@ def _instructions(hass: HomeAssistant, profile: str = "full") -> str:
 
 
 async def _call_tool(
-    hass: HomeAssistant, params: dict[str, Any], context: Context, profile: str, scopes: frozenset[str] | None = None
+    hass: HomeAssistant,
+    params: dict[str, Any],
+    context: Context,
+    profile: str,
+    scopes: frozenset[str] | None = None,
+    caller: Caller | None = None,
 ) -> dict[str, Any] | None:
     """The result of ``tools/call``; None when the parameters are not a tool call."""
     name, arguments = params.get("name"), params.get("arguments") or {}
     if not isinstance(name, str) or not isinstance(arguments, dict):
         return None
     _LOGGER.debug("MCP tool call: %s(%s)", name, arguments)
-    served = next((s for s in async_served_tools(hass, profile, scopes) if s.name == name), None)
+    served = next((s for s in async_served_tools(hass, profile, scopes, caller) if s.name == name), None)
     if served is None:
-        if scopes is not None and any(s.name == name for s in async_served_tools(hass, profile)):
+        # the tools of someone else's account stay unknown: their names do not even show they exist
+        if scopes is not None and any(s.name == name for s in async_served_tools(hass, profile, caller=caller)):
             return _error_result(
                 f"{name} is not allowed for this access token; an admin can allow it in the Frieda panel",
                 "not_permitted",
@@ -311,14 +345,16 @@ def _jsonrpc_error(request_id: Any, code: int, message: str, data: Any = None) -
     return web.json_response({"jsonrpc": "2.0", "id": request_id, "error": error})
 
 
-def _initialize_result(hass: HomeAssistant, params: dict[str, Any], version: str, profile: str) -> dict[str, Any]:
+def _initialize_result(
+    hass: HomeAssistant, params: dict[str, Any], version: str, profile: str, caller: Caller | None = None
+) -> dict[str, Any]:
     requested = params.get("protocolVersion")
     return {
         # the client's revision when it is known, else the newest one: the client then decides whether it can go on
         "protocolVersion": requested if requested in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[-1],
         "capabilities": {"tools": {"listChanged": False}},
         "serverInfo": {"name": SERVER_NAME, "title": "Frieda (iCloud & more)", "version": version},
-        "instructions": _instructions(hass, profile),
+        "instructions": _instructions(hass, profile, caller),
     }
 
 
@@ -330,10 +366,12 @@ async def async_handle_streamable_message(
     data: MCPHttpData | None = hass.data.get(DATA_MCP_HTTP)
     if data is None or not _loaded_entries(hass):
         raise HTTPNotFound(text="Frieda is not configured")
-    if _admin_only(hass):
-        user = request.get("hass_user")
-        if user is None or not user.is_admin:
-            raise HTTPForbidden(text="This MCP endpoint is restricted to administrator tokens")
+    user = request.get("hass_user")
+    strict = _admin_only(hass) and (user is None or not user.is_admin)
+    caller = Caller(user.id if user is not None else "", strict=strict)
+    if strict and not any(caller.may_use(e) for e in _loaded_entries(hass)):
+        # admins only, except people an account is assigned to: they see their own accounts and nothing else
+        raise HTTPForbidden(text="This MCP endpoint is restricted to administrator tokens")
     if (request.content_length or 0) > MAX_BODY_BYTES:
         raise HTTPRequestEntityTooLarge(max_size=MAX_BODY_BYTES, actual_size=request.content_length or 0)
 
@@ -366,15 +404,15 @@ async def async_handle_streamable_message(
     scopes = READ_ONLY if profile == "readonly" else access.scopes(token_id)
     if method == "initialize":
         await _note_client(hass, params, profile)
-        return _jsonrpc_result(request_id, _initialize_result(hass, params, data.version, profile))
+        return _jsonrpc_result(request_id, _initialize_result(hass, params, data.version, profile, caller))
     if method == "ping":
         return _jsonrpc_result(request_id, {})
     if method == "tools/list":
         return _jsonrpc_result(
-            request_id, {"tools": [_format_tool(s) for s in async_served_tools(hass, profile, scopes)]}
+            request_id, {"tools": [_format_tool(s) for s in async_served_tools(hass, profile, scopes, caller)]}
         )
     if method == "tools/call":
-        result = await _call_tool(hass, params, context, profile, scopes)
+        result = await _call_tool(hass, params, context, profile, scopes, caller)
         if result is None:
             return _jsonrpc_error(request_id, INVALID_PARAMS, "Invalid params")
         return _jsonrpc_result(request_id, result)

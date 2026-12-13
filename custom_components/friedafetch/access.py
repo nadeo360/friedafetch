@@ -145,6 +145,7 @@ class AccessBook:
                     "id": token_id,
                     "name": (token.client_name or token.client_id) if token else None,
                     "user": token.user.name if token else None,
+                    "user_id": token.user.id if token else None,
                     "admin": token.user.is_admin if token else None,
                     "exists": token is not None,
                     "client": item.get("client"),

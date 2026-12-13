@@ -413,6 +413,10 @@ flowchart LR
   (card “Rights of the access tokens”) with switches for its areas (mail, sending, calendar, contacts, notes, deleting); reading always
   stays. A token sees only the tools of its areas in `tools/list` and gets `not_permitted` for the others. New tokens
   can start read-only (ADR-57).
+- **Accounts per person:** the option "Belongs to" (`owners`) assigns an account to Home Assistant users. The
+  endpoint finds the user behind the token and serves only that user's accounts and those without owners, in
+  `tools/list`, in the hints of `initialize` and on `tools/call`; Assist filters by the user of the conversation.
+  Every tool call checks the owner once more (ADR-70).
 - **Transport:** TLS through Home Assistant's Python and OpenSSL without own cipher or group settings (a test keeps it
   so): post-quantum hybrid key exchange `X25519MLKEM768` wherever the server offers it (iCloud CalDAV and CardDAV
   today; Apple's IMAP and SMTP offer X25519 only) (ADR-59).
@@ -678,6 +682,7 @@ in seven jobs (Chromium 2, WebKit 5), and takes Playwright's browsers from a cac
 | ADR-67 | One refused password stops every login of the account (shared flag, push included) and starts reauth | Telekom, GMX and WEB.DE lock accounts after a few failed logins; retries of several connections would lock it quickly | After a password change at the provider the account waits for the new one instead of trying |
 | ADR-68 | One account switcher and bottom tabs in Frieda UI for every panel; names come from Frieda's option *Display name* (`display_name`; else a device name given by hand, the account label or the provider), which also names the module devices; accounts without the module get a *Set up* link (`accounts_without`) | Three panels had three ways to pick an account and two tab layouts; people think in names, not tool suffixes; one place for the name instead of one per device | Modules need UI_API 7; saving the display name clears names given to module devices by hand; the link opens Home Assistant's add dialog, the module's own config flow still decides |
 | ADR-69 | Tool suffixes and LLM API ids are made unique per account even with equal labels; the approval status tool also looks in the other visible accounts | A tool name that points at two accounts would send a call to the wrong mailbox; the approval message names the unsuffixed status tool | A suffixed name for the second of two equal labels; request ids are random, hidden accounts are never searched |
+| ADR-70 | Accounts belong to Home Assistant users (option `owners`); the endpoint, Assist and every tool call filter by the user behind the token or conversation; tool names stay the same for everyone; empty means "everyone", without a user (automation) every account is there | Several people in one household should get only their own mail through their own Claude; the token is the one thing that reliably tells who a person is | Everyone needs their own user and token; with "admins only", non-admins reach only their own accounts; the panels stay admin-only and show everything |
 
 ---
 
@@ -770,6 +775,7 @@ flowchart LR
 | Q56 | An admin enters an own server with `https://imap.example` or a DAV address with `http://` | The form refuses both before anything is sent; with valid names the account only connects with TLS and a checked certificate |
 | Q57 | Frieda 3.0 is installed over 2.0 with an iCloud account and a Claude connector | The account becomes "iCloud" with the old tool names; Claude keeps working; after switching the names off, Claude sees `mail_search` & co. and the panel shows older entries under the new names |
 | Q58 | Two Gmail accounts, a Telekom account and two accounts both labelled "arbeit" are set up; one more is hidden | Every tool name on the endpoint and every LLM API belongs to exactly one account and calls reach only it; the hidden account appears nowhere; no description carries an address |
+| Q59 | Anna's Telekom account belongs to Anna, the iCloud account to Max, a Gmail account to no one; both connect Claude with their own token | Anna sees Telekom and Gmail, Max iCloud and Gmail; a call by Max with the name of a Telekom tool answers `unknown_tool`; Assist of another user gets no tools of the account |
 
 ---
 

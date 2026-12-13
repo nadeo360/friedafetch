@@ -418,6 +418,10 @@ flowchart LR
   (Karte „Rechte der Zugänge“) mit Schaltern für seine Bereiche (Mail, Senden, Kalender, Kontakte, Notizen, Löschen); Lesen
   bleibt immer. Ein Token sieht in `tools/list` nur die Werkzeuge seiner Bereiche und bekommt für andere
   `not_permitted`. Neue Tokens können nur lesend beginnen (ADR-57).
+- **Konten pro Person:** Die Option „Gehört zu“ (`owners`) ordnet ein Konto Home-Assistant-Benutzern zu. Der Endpunkt
+  bestimmt aus dem Token den Benutzer und liefert nur dessen Konten und die ohne Zuordnung, in `tools/list`, in den
+  Hinweisen von `initialize` und bei `tools/call`; Assist filtert nach dem Benutzer des Gesprächs. Jeder
+  Werkzeugaufruf prüft den Besitzer noch einmal (ADR-70).
 - **Transport:** TLS über Python und OpenSSL von Home Assistant ohne eigene Cipher- oder Gruppen-Einstellungen (ein
   Test hält das fest): Post-Quanten-Hybrid-Schlüsseltausch `X25519MLKEM768`, wo immer der Server ihn anbietet (heute
   iCloud CalDAV und CardDAV; Apples IMAP und SMTP bieten nur X25519) (ADR-59).
@@ -699,6 +703,7 @@ einem Cache.
 | ADR-67 | Ein abgelehntes Passwort stoppt jede Anmeldung des Kontos (gemeinsames Kennzeichen, Push eingeschlossen) und startet Reauth | Telekom, GMX und WEB.DE sperren Konten nach wenigen Fehlversuchen; Wiederholungen mehrerer Verbindungen würden es schnell sperren | Nach einer Passwortänderung beim Anbieter wartet das Konto auf das neue, statt es zu versuchen |
 | ADR-68 | Eine Kontoauswahl und Tabs unten in Frieda UI für alle Panels; Namen kommen aus Friedas Option *Anzeigename* (`display_name`; sonst ein von Hand vergebener Gerätename, die Kontobezeichnung oder der Anbieter), die auch die Modul-Geräte benennt; Konten ohne das Modul bekommen einen Link *Einrichten* (`accounts_without`) | Drei Panels hatten drei Arten, ein Konto zu wählen, und zwei Tab-Anordnungen; Menschen denken in Namen, nicht in Werkzeug-Suffixen; eine Stelle für den Namen statt einer je Gerät | Module brauchen UI_API 7; Speichern des Anzeigenamens entfernt von Hand vergebene Namen der Modul-Geräte; der Link öffnet den Hinzufügen-Dialog von Home Assistant, entscheiden tut weiter der Einrichtungsdialog des Moduls |
 | ADR-69 | Werkzeug-Suffixe und LLM-API-IDs werden je Konto eindeutig, auch bei gleichen Bezeichnungen; das Freigabe-Status-Werkzeug sucht auch in den anderen sichtbaren Konten | Ein Werkzeugname, der auf zwei Konten zeigt, würde einen Aufruf ins falsche Postfach schicken; die Freigabe-Meldung nennt das Status-Werkzeug ohne Suffix | Das zweite von zwei gleich benannten Konten bekommt einen Zusatz; Anfrage-IDs sind zufällig, verborgene Konten werden nie durchsucht |
+| ADR-70 | Konten gehören Home-Assistant-Benutzern (Option `owners`); Endpunkt, Assist und jeder Werkzeugaufruf filtern nach dem Benutzer hinter Token bzw. Gespräch; Werkzeugnamen bleiben für alle gleich; leer heißt „alle“, ohne Benutzer (Automation) sind alle Konten da | Mehrere Personen in einem Haushalt sollen über ihren eigenen Claude nur ihre eigenen Mails bekommen; der Token ist das Einzige, was eine Person sicher ausweist | Jede Person braucht einen eigenen Benutzer und Token; bei „nur für Admins“ kommen Nicht-Admins nur an ihre eigenen Konten; die Panels bleiben für Admins und zeigen alles |
 
 ---
 
@@ -791,6 +796,7 @@ flowchart LR
 | Q56 | Ein Admin trägt einen eigenen Server mit `https://imap.example` oder eine DAV-Adresse mit `http://` ein | Das Formular lehnt beides ab, bevor etwas gesendet wird; mit gültigen Namen verbindet sich das Konto nur mit TLS und geprüftem Zertifikat |
 | Q57 | Frieda 3.0 wird über 2.0 mit einem iCloud-Konto und einem Claude-Connector installiert | Das Konto wird „iCloud“ mit den alten Werkzeugnamen; Claude arbeitet weiter; nach dem Abschalten der alten Namen sieht Claude `mail_search` & Co., das Panel zeigt ältere Einträge unter den neuen Namen |
 | Q58 | Zwei Gmail-Konten, ein Telekom-Konto und zwei Konten mit der Bezeichnung „arbeit“ werden eingerichtet; ein weiteres ist verborgen | Jeder Werkzeugname am Endpunkt und jede LLM-API gehört genau einem Konto, Aufrufe erreichen nur dieses; das verborgene Konto erscheint nirgends; keine Beschreibung enthält eine Adresse |
+| Q59 | Annas Telekom-Konto gehört Anna, das iCloud-Konto Max, ein Gmail-Konto niemandem; beide verbinden Claude mit eigenem Token | Anna sieht Telekom und Gmail, Max iCloud und Gmail; ein Aufruf von Max mit dem Namen eines Telekom-Werkzeugs antwortet `unknown_tool`; Assist eines anderen Benutzers bekommt keine Werkzeuge des Kontos |
 
 ---
 

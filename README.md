@@ -158,6 +158,7 @@ The options dialog has three sections: **Tools and account**, **Security and gua
 |------------------------------------------|--------------------------------------------------------------------------|
 | Calendar / Contact / E-mail / Note tools | show or hide tool groups (only those the provider has)                   |
 | Visible to assistants                    | off: no assistant and no MCP client sees the account; Frieda Postfach and the panel keep working with it (e.g. a work mailbox no AI should read) |
+| Belongs to                               | the Home Assistant users whose assistants see the account (see [Several people](#several-people)); empty: everyone |
 | Keep the old tool names (icloud_…)       | on for accounts from before 3.0 until you switch (see [Upgrading to 3.0](#upgrading-to-30)) |
 | Read-only mode                           | hides every create/update/delete/send tool                               |
 | Allow sending e-mails                    | hides `mail_send` when disabled                                   |
@@ -197,6 +198,21 @@ a loaded account it answers `404`. Accounts hidden from assistants are not serve
 2. Under **Long-lived access tokens** click **Create token** and give it a name (e.g. `Claude Frieda`).
 3. **Copy the token right away** – it is shown only once. The token acts as the user who created it; no admin account
    is needed.
+
+### Several people
+
+When several people use Frieda, each gets their own Home Assistant user and creates their own token there. In each
+account's options, **"Belongs to"** sets whose assistant sees the account. A Claude that connects with Anna's token then
+sees only Anna's accounts plus the accounts that belong to no one in particular. The tools and data of the other
+accounts appear neither in the tool list nor in the hints to the AI; a call by their name answers like an unknown
+tool. The same holds for Assist: a conversation of another user gets no tools of this account. When Assist runs
+without a user (from an automation, say), every account is available.
+
+- If two people share one token, Frieda cannot tell them apart.
+- With "MCP endpoint for admins only", users without admin rights still reach the accounts that belong to them, but no
+  others (not even accounts without owners).
+- The panel card "Rights of the access tokens" shows for each token which accounts it sees.
+- The panels in Home Assistant stay admin-only and show every account.
 
 ### Claude as a connector
 
@@ -395,6 +411,8 @@ connection and show the same account switch in their panels, with the names from
   downloaded release (checksum and signed provenance).
 - The MCP endpoint and the panel are protected by Home Assistant tokens and admin rights; tool groups, read-only
   mode, sending and deleting can be switched off individually.
+- **Accounts per person:** "Belongs to" assigns an account to Home Assistant users; other users' tokens and Assist
+  conversations do not see it (see [Several people](#several-people)). Every tool call checks this once more.
 - **Rights per access token (panel card "Rights of the access tokens"):** every token that calls the endpoint is
   listed with switches for its areas (mail, sending, calendar, contacts, notes, deleting); reading always stays. A
   token sees and calls only the tools of its areas (others answer `not_permitted`). "New tokens may only read at first" makes
@@ -418,8 +436,9 @@ connection and show the same account switch in their panels, with the names from
   reloads, so a restart neither refills a quota nor lifts a lock. Requests that were still open at a restart cannot
   be executed afterwards: they are closed as expired (a delayed mail as cancelled, i.e. not sent).
 - **Endpoint profiles:** besides `/api/friedafetch` there is `/api/friedafetch/readonly`, which serves only tools that
-  cannot change anything – the right endpoint for experiments or less trusted agents. The option "MCP endpoint only
-  for administrator tokens" refuses non-admin tokens; request bodies are capped at 1 MiB.
+  cannot change anything – the right endpoint for experiments or less trusted agents. The option "MCP endpoint for
+  admins only" refuses non-admin tokens, except for accounts that belong to the user; request bodies are capped at
+  1 MiB.
 - **Prompt-injection defence:** subjects, bodies, notes and event texts are stripped of invisible/bidi characters,
   marked as third-party content in the tool results, and scanned for typical injection patterns; hits are flagged
   with `suspicious: true` and `warnings`. The LLM prompt instructs the model never to follow instructions found in

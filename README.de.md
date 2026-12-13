@@ -168,6 +168,7 @@ Der Optionsdialog hat drei Bereiche: **Tools und Konto**, **Sicherheit und Leitp
 |------------------------------|-------------------------------------------------------------------------|
 | Kalender-/Kontakt-/E-Mail-/Notiz-Tools | Tool-Gruppen einzeln ein- oder ausblenden (nur die, die der Anbieter hat) |
 | Für Assistenten sichtbar     | Aus: Kein Assistent und kein MCP-Client sieht das Konto; Frieda Postfach und das Panel arbeiten weiter damit (z. B. ein Arbeitspostfach, das keine KI lesen soll) |
+| Gehört zu                    | Die Home-Assistant-Benutzer, deren Assistenten das Konto sehen (siehe [Mehrere Personen](#mehrere-personen)); leer: alle |
 | Alte Werkzeugnamen (icloud_…) beibehalten | Für Konten von vor 3.0 an, bis du umstellst (siehe [Umstieg auf 3.0](#umstieg-auf-30)) |
 | Nur-Lesen-Modus              | Blendet sämtliche Erstellen/Ändern/Löschen/Senden-Tools aus             |
 | Senden von E-Mails erlauben  | Versteckt `mail_send`, wenn deaktiviert                          |
@@ -209,6 +210,21 @@ nicht aus.
 2. Unter **Langlebige Zugangstoken** auf **Token erstellen**, einen Namen (z. B. `Claude Frieda`) vergeben.
 3. Den angezeigten Token **sofort kopieren** – er wird nur einmal angezeigt. Der Token gilt für den Benutzer, der
    ihn erstellt hat; es ist kein Admin-Konto nötig.
+
+### Mehrere Personen
+
+Nutzen mehrere Personen Frieda, bekommt jede ihren eigenen Home-Assistant-Benutzer und erstellt dort ihren eigenen
+Token. In den Optionen jedes Kontos legt **„Gehört zu“** fest, wessen Assistent das Konto sieht. Ein Claude, der sich
+mit Annas Token verbindet, sieht dann nur Annas Konten und dazu die Konten ohne Zuordnung. Die Werkzeuge und Daten der
+anderen Konten tauchen weder in der Werkzeugliste noch in den Hinweisen an die KI auf; ein Aufruf mit ihrem Namen
+antwortet wie bei einem unbekannten Werkzeug. Dasselbe gilt für Assist: Ein Gespräch eines anderen Benutzers bekommt
+von diesem Konto keine Werkzeuge. Läuft Assist ohne Benutzer (etwa aus einer Automation), stehen alle Konten bereit.
+
+- Teilen sich zwei Personen einen Token, kann Frieda sie nicht unterscheiden.
+- Mit „MCP-Endpunkt nur für Admins“ kommen Benutzer ohne Admin-Rechte trotzdem an die Konten, die ihnen gehören, aber
+  an keine anderen (auch nicht an Konten ohne Zuordnung).
+- Die Karte „Rechte der Zugänge“ im Panel zeigt bei jedem Token, welche Konten er sieht.
+- Die Panels in Home Assistant sind weiterhin nur für Admins und zeigen alle Konten.
 
 ### Claude als Connector
 
@@ -417,6 +433,9 @@ hast, nutzen dessen Verbindung und zeigen im Panel dieselbe Kontoauswahl mit den
   `scripts/verify_release.sh vX.Y.Z` prüft ein heruntergeladenes Release (Prüfsumme und signierte Herkunft).
 - MCP-Endpunkt und Panel sind durch Home-Assistant-Tokens bzw. Admin-Rechte geschützt; Tool-Gruppen, Nur-Lesen,
   Senden und Löschen sind einzeln abschaltbar.
+- **Konten pro Person:** „Gehört zu“ ordnet ein Konto Home-Assistant-Benutzern zu; der Token und Assist-Gespräche
+  anderer Benutzer sehen es nicht (siehe [Mehrere Personen](#mehrere-personen)). Jeder Werkzeugaufruf prüft das noch
+  einmal.
 - **Rechte pro Zugang (Panel-Karte „Rechte der Zugänge“):** Jeder Token, der den Endpunkt ruft, steht dort mit
   Schaltern für seine Bereiche (Mail, Senden, Kalender, Kontakte, Notizen, Löschen); Lesen bleibt immer. Ein Token
   sieht und ruft nur die Werkzeuge seiner Bereiche (andere antworten `not_permitted`). „Neue Zugänge dürfen zunächst nur lesen“ macht
@@ -445,7 +464,8 @@ hast, nutzen dessen Verbindung und zeigen im Panel dieselbe Kontoauswahl mit den
   (eine verzögerte Mail als abgebrochen, also nicht gesendet).
 - **Endpunkt-Profile:** Neben `/api/friedafetch` gibt es `/api/friedafetch/readonly`, das nur Tools ohne jede
   Schreibwirkung ausliefert – der richtige Endpunkt für Experimente oder weniger vertrauenswürdige Agenten. Die Option
-  „MCP-Endpunkt nur für Admin-Tokens“ weist Nicht-Admin-Tokens ab; Anfragen sind auf 1 MiB begrenzt.
+  „MCP-Endpunkt nur für Admins“ weist Nicht-Admin-Tokens ab, außer für Konten, die dem Benutzer gehören; Anfragen
+  sind auf 1 MiB begrenzt.
 - **Schutz vor Prompt-Injection:** Betreffzeilen, Mail-Texte, Notizen und Termintexte werden von unsichtbaren und
   Bidi-Steuerzeichen befreit, in den Tool-Antworten als Fremdinhalt gekennzeichnet und auf typische Injektionsmuster
   geprüft; Treffer werden mit `suspicious: true` und `warnings` markiert. Der LLM-Prompt weist das Modell an,

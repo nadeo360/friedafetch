@@ -12,7 +12,11 @@
   },
   "tokens": [
    {
+    "accounts": [
+     "str"
+    ],
     "admin": "bool",
+    "all_accounts": "bool",
     "client": "str",
     "exists": "bool",
     "first_seen": "str",

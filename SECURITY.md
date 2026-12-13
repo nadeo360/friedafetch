@@ -31,6 +31,11 @@ Only the latest release is supported. Older versions do not receive fixes.
   WEB.DE lock accounts after repeated failed logins.
 - **Accounts hidden from assistants:** an account with "Visible to assistants" off is in no LLM API and not on the
   MCP endpoint; only Frieda Postfach and the admin panel use it.
+- **Accounts per person:** an account whose option "Belongs to" names Home Assistant users is served only to those
+  users: on the MCP endpoint by the user of the access token, in Assist by the user of the conversation. Other
+  users get neither its tools nor its name in the instructions, and every tool call checks the owner again. Assist
+  without a user (automations) keeps every account. On an endpoint for admins only, a non-admin user reaches their
+  own accounts and nothing else.
 - **Post-quantum key exchange:** Home Assistant's Python (OpenSSL 3.5 and newer) offers the hybrid key exchange
   `X25519MLKEM768`; iCloud's CalDAV and CardDAV servers take it, so calendar and contact traffic recorded today cannot
   be decrypted later by a quantum computer. Mail servers (iCloud's IMAP and SMTP among them) get the hybrid exchange
@@ -167,6 +172,11 @@ Es wird jeweils das neueste Release unterstützt. Ältere Versionen erhalten kei
   WEB.DE sperren Konten nach wiederholten Fehlversuchen.
 - **Vor Assistenten verborgene Konten:** Ein Konto mit ausgeschaltetem „Für Assistenten sichtbar“ steht in keiner
   LLM-API und nicht am MCP-Endpunkt; nur Frieda Postfach und das Admin-Panel nutzen es.
+- **Konten pro Person:** Ein Konto, dessen Option „Gehört zu“ Home-Assistant-Benutzer nennt, bekommen nur diese
+  Benutzer: am MCP-Endpunkt der Benutzer des Zugangstokens, bei Assist der Benutzer des Gesprächs. Andere Benutzer
+  bekommen weder seine Werkzeuge noch seinen Namen in den Hinweisen, und jeder Werkzeugaufruf prüft den Besitzer noch
+  einmal. Assist ohne Benutzer (Automationen) behält alle Konten. Ist der Endpunkt nur für Admins, erreicht ein
+  Benutzer ohne Admin-Rechte seine eigenen Konten und sonst nichts.
 - **Rechte pro Zugangstoken:** Jedes Home-Assistant-Token, das den Endpunkt nutzt, bekommt Bereiche (Mail ordnen,
   senden, Kalender, Kontakte, Notizen, löschen; lesen immer). Ein Client sieht und nutzt nur die Werkzeuge seiner
   Bereiche; es zählt das Token, nicht der Name, den ein Client angibt. Neue Tokens können zunächst nur lesen.
