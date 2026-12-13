@@ -28,7 +28,7 @@ const iso = (minAgo) => new Date(now - minAgo * 60000).toISOString();
 const day = (d) => new Date(now - d * 86400000).toISOString().slice(0, 10);
 const b = (r, w, e = 0) => ({ read: r, write: w, error: e });
 const data = {
-  "friedafetch/accounts": { accounts: [{ entry_id: "e1", label: "privat", apple_id: "erika@example.com", title: "erika@example.com", mail_enabled: true, read_only: false, allow_send: true, allow_delete: true, approvals_enabled: true, approvals_pending: 0, extensions: ["mail"] }] },
+  "friedafetch/accounts": { accounts: [{ entry_id: "e1", label: "privat", name: "Privat", provider: "icloud", apple_id: "erika@example.com", title: "erika@example.com", mail_enabled: true, read_only: false, allow_send: true, allow_delete: true, approvals_enabled: true, approvals_pending: 0, extensions: ["mail"] }] },
   "friedafetch/overview": { endpoint: { active: true, path: "/api/friedafetch", readonly_path: "/api/friedafetch/readonly", admin_only: false, tools: 38, tools_readonly: 20, tools_write: 18, base_urls: [{ kind: "local", url: location.origin }, { kind: "external", url: "https://home.example.org" }, { kind: "cloud", url: "https://abc123.ui.nabu.casa" }] }, llm_api: ["friedafetch"], ha_mcp_server: { installed: true, selected: true },
     // the same account as the Postfach preview: 4 rules, 3 on; the version comes from the manifest (build.py)
     postfach: { state: "running", version: "__POSTFACH_VERSION__", status: { rules_total: 4, rules_enabled: 3, auto: true, interval: 5, push: "listening", last_run: { trigger: "auto", finished: iso(2), checked: 0, matched: 0 } } },
@@ -79,6 +79,8 @@ if (new URLSearchParams(location.search).get("xss")) {
   data["friedafetch/access/list"].tokens.forEach((t, i) => { t.name = t.name && X[i % 3] + t.name; t.user = X[(i + 1) % 3]; t.client = X[(i + 2) % 3]; });
 }
 data["friedafetch/accounts"].version = "__BUILD__"; // the panel's own build: no "new version" hint
+// ?accounts=2: a second account at another provider, without deleting (example names)
+if (q.get("accounts") === "2") data["friedafetch/accounts"].accounts.push({ ...structuredClone(data["friedafetch/accounts"].accounts[0]), entry_id: "e2", label: "gmail", name: "Gmail", provider: "gmail", apple_id: "erika.muster@gmail.example", title: "erika.muster@gmail.example", allow_delete: false, approvals_pending: 0 });
 data["friedafetch/overview"].entry_id = "e1";
 data["friedafetch/overview"].usage.last.ok = true;
 const approvals = data["friedafetch/approvals/list"];

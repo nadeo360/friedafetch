@@ -18,7 +18,7 @@ from homeassistant.loader import IntegrationNotFound, async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
 from .access import SCOPES, async_get_access, tool_scope
-from .accounts import account_label
+from .accounts import account_label, display_names
 from .approvals import ApprovalError
 from .const import (
     CONF_ALLOW_DELETE,
@@ -139,7 +139,9 @@ def _ws_errors(func):
 async def ws_accounts(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """List configured iCloud accounts with their security state."""
     accounts: list[dict[str, Any]] = []
-    for entry in _loaded_entries(hass):
+    loaded = _loaded_entries(hass)
+    names = display_names(hass, loaded)
+    for entry in loaded:
         clients = entry.runtime_data
         opts = entry.options
         accounts.append(
@@ -148,6 +150,8 @@ async def ws_accounts(hass: HomeAssistant, connection: websocket_api.ActiveConne
                 "title": entry.title,
                 "apple_id": entry.data.get(CONF_APPLE_ID),
                 "label": account_label(entry),
+                "name": names[entry.entry_id],
+                "provider": clients.provider,
                 "mail_enabled": bool(opts.get(CONF_ENABLE_MAIL, DEFAULT_ENABLE_MAIL)),
                 "read_only": bool(opts.get(CONF_READ_ONLY, DEFAULT_READ_ONLY)),
                 "allow_delete": bool(opts.get(CONF_ALLOW_DELETE, DEFAULT_ALLOW_DELETE)),

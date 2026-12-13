@@ -39,6 +39,8 @@
     "extensions": [],
     "label": "str",
     "mail_enabled": "bool",
+    "name": "str",
+    "provider": "str",
     "read_only": "bool",
     "title": "str"
    }

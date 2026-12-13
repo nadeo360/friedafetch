@@ -166,8 +166,9 @@ async def test_initialize_labels_accounts(hass: HomeAssistant, mock_discover: As
     await _setup(hass, _entry("other@icloud.com", **{CONF_READ_ONLY: True}))
     client = await hass_client()
     instructions = (await _initialize(client))["instructions"]
-    assert "[icloud_other] Disabled by the administrator in the integration options: all write actions (read-only mode)" in (
-        instructions
+    assert (
+        "[icloud_other] Disabled by the administrator in the integration options: all write actions (read-only mode)"
+        in (instructions)
     )
 
 

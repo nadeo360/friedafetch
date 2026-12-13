@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import async_get_hass_or_none
+from homeassistant.core import HomeAssistant, async_get_hass_or_none
+from homeassistant.helpers import device_registry as dr
 from homeassistant.util import slugify
 
 from .const import CONF_ACCOUNT_LABEL, CONF_APPLE_ID, CONF_LEGACY_TOOL_NAMES, DOMAIN
-from .providers import provider_id
+from .providers import provider_id, provider_name
 
 
 def _local_part(entry: ConfigEntry) -> str:
@@ -51,3 +52,33 @@ def account_label(entry: ConfigEntry, others: Iterable[ConfigEntry] | None = Non
             label = f"{provider}_{_local_part(entry)}" if same else provider
     slug = slugify(label, separator="_")
     return slug or entry.entry_id[:8]
+
+
+def display_names(hass: HomeAssistant, entries: Iterable[ConfigEntry]) -> dict[str, str]:
+    """What panels call each account (by entry id), for people rather than tools.
+
+    The name the user gave a device of the account (Frieda Postfach's device: extensions point to the account with
+    ``data["account"]``), else the account label from the options, else the provider ("Gmail"). Where two accounts
+    would look alike, the address is added.
+    """
+    entries = list(entries)
+    devices = dr.async_get(hass)
+    given: dict[str, str] = {}
+    for ext in hass.config_entries.async_entries():
+        account = ext.data.get("account") if ext.domain.startswith(f"{DOMAIN}_") else None
+        if account and account not in given:
+            name = next(
+                (d.name_by_user for d in dr.async_entries_for_config_entry(devices, ext.entry_id) if d.name_by_user),
+                None,
+            )
+            if name:
+                given[account] = name.strip()
+    names: dict[str, str] = {}
+    for entry in entries:
+        label = str(entry.options.get(CONF_ACCOUNT_LABEL) or "").strip()
+        names[entry.entry_id] = given.get(entry.entry_id) or label or provider_name(entry.data)
+    for entry in entries:
+        name = names[entry.entry_id]
+        if sum(1 for n in names.values() if n == name) > 1:
+            names[entry.entry_id] = f"{name} · {entry.data.get(CONF_APPLE_ID, '')}"
+    return names

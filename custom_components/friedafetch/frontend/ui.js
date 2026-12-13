@@ -7,7 +7,7 @@
    Layouts are stored per Home Assistant user in HA's frontend user data, so they survive restarts and follow the
    user to other devices. */
 
-export const UI_API = 5; // 2: donut(), Layout.opt()/setOpt(); 3: keepScroll(); 4: keepFocus(), mount(), announce(), .chead; 5: renderTabs(), bindTabs()
+export const UI_API = 6; // 6: accountBar(); 2: donut(), Layout.opt()/setOpt(); 3: keepScroll(); 4: keepFocus(), mount(), announce(), .chead; 5: renderTabs(), bindTabs()
 
 // ------------------------------------------------------------------ helpers
 const escape = (s) =>
@@ -440,6 +440,20 @@ export function renderTabs(tabs, current, label) {
   return `<nav class="tabsbar" role="tablist" aria-label="${escape(label)}">${tabs.map(tab).join("")}</nav>`;
 }
 
+// ------------------------------------------------------------------ accounts
+// The account switcher of all panels: one segment per account (a coloured initial by provider and the name the user
+// gave it), and next to it a few quiet facts of the chosen account as chips. accounts: [{ id, name, provider }];
+// facts: [{ icon, text, tone }] with tone "", "ok" or "warn". The segments carry data-action="account" data-id.
+export function accountBar(accounts, current, facts, label) {
+  const seg = (a) => {
+    const on = a.id === current;
+    const initial = String(a.name || "?").trim().charAt(0).toUpperCase();
+    return `<button class="seg acc-seg ${on ? "on" : ""}" data-action="account" data-id="${escape(a.id)}" aria-pressed="${on}"><span class="acc-av" data-p="${escape(a.provider || "")}" aria-hidden="true">${escape(initial)}</span><span class="acc-name">${escape(a.name)}</span></button>`;
+  };
+  const fact = (f) => `<span class="acc-fact ${escape(f.tone || "")}">${f.icon ? ico(f.icon) : ""}<span>${escape(f.text)}</span></span>`;
+  return `<div class="acc-bar"><div class="segs" role="group" aria-label="${escape(label)}">${accounts.map(seg).join("")}</div><div class="acc-facts">${facts.filter((f) => f && f.text).map(fact).join("")}</div></div>`;
+}
+
 // Click and the arrow keys (Home/End too) choose a tab; onSelect(id) redraws the panel.
 export function bindTabs(root, onSelect) {
   const list = root.querySelector('[role="tablist"]');
@@ -638,6 +652,28 @@ const WIDGET_STYLE = `
   label.search input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--primary-text-color); font: inherit; font-size: 14px; outline: none; padding: 0; box-shadow: none; min-height: 0; }
   label.search:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 45%, transparent); }
   select.fsel { height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 10px; border: none; background: var(--secondary-background-color, #f0f0f0); color: var(--primary-text-color); font-size: 13px; max-width: 220px; }
+  /* account switcher (accountBar) */
+  .acc-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 2px 0 16px; }
+  .acc-bar .segs { margin: 0; max-width: 100%; }
+  button.seg.acc-seg { padding: 5px 14px 5px 5px; font-size: 14px; gap: 8px; }
+  .acc-seg .acc-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .acc-av { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12px; font-weight: 600; color: #fff; background: var(--secondary-text-color); }
+  .acc-av[data-p="icloud"] { background: #3d8bfd; }
+  .acc-av[data-p="gmail"] { background: #d9534f; }
+  .acc-av[data-p="telekom"] { background: #e20074; }
+  .acc-av[data-p="gmx"], .acc-av[data-p="webde"] { background: #1c449b; }
+  .acc-av[data-p="posteo"] { background: #5e9c3a; }
+  .acc-av[data-p="mailbox_org"] { background: #2f6f8f; }
+  .acc-facts { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .acc-fact { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; font-size: 13px; color: var(--secondary-text-color); background: color-mix(in srgb, var(--secondary-text-color) 9%, transparent); max-width: 100%; --mdc-icon-size: 15px; }
+  .acc-fact > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acc-fact.ok { color: var(--success-color, #43a047); background: color-mix(in srgb, var(--success-color, #43a047) 12%, transparent); }
+  .acc-fact.warn { color: var(--warning-color, #ffa600); background: color-mix(in srgb, var(--warning-color, #ffa600) 14%, transparent); }
+  @media (max-width: 600px) {
+    .acc-bar { gap: 8px; }
+    .acc-bar .segs { display: flex; width: 100%; box-sizing: border-box; }
+    button.seg.acc-seg { flex: 1 1 0; min-width: 0; justify-content: flex-start; }
+  }
   .segs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 10px; background: var(--secondary-background-color, #f0f0f0); }
   button.seg { display: inline-flex; align-items: center; gap: 6px; background: transparent; color: var(--frieda-text-on-fill); padding: 5px 12px; border-radius: 8px; font-size: 13px; min-height: 0; border: none; }
   button.seg ha-icon { --mdc-icon-size: 16px; }

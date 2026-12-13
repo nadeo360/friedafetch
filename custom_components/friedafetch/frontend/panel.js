@@ -559,26 +559,19 @@ class FriedaPanel extends HTMLElement {
     const t = this.t;
     const s = this._s;
     if (s.accounts.length < 2) return "";
-    const tabs = s.accounts
-      .map((a) => {
-        const active = a.entry_id === s.entryId;
-        const badges = [
-          a.read_only ? `<span class="badge warn">${esc(t.accountReadOnly)}</span>` : "",
-          a.mail_enabled ? "" : `<span class="badge warn">${esc(t.accountNoMail)}</span>`,
-          a.mail_enabled && !a.read_only && !a.allow_send ? `<span class="badge">${esc(t.accountNoSend)}</span>` : "",
-          !a.read_only && !a.allow_delete ? `<span class="badge">${esc(t.accountNoDelete)}</span>` : "",
-          a.approvals_pending ? `<span class="badge warn">${esc(t.approvals)}: ${a.approvals_pending}</span>` : "",
-        ].join("");
-        return `<button class="tab ${active ? "active" : ""}" data-action="account" data-id="${esc(a.entry_id)}" aria-pressed="${active}">
-          <span class="label"><span class="dot ${a.read_only ? "off" : ""}"></span>${esc(a.label)}</span>
-          <span class="meta">${esc(a.apple_id || a.title)}</span>
-          <span class="badges">${badges}</span>
-        </button>`;
-      })
-      .join("");
-    return `<div class="card"><div class="chead"><h2>${esc(t.accounts)}</h2><span class="muted">${s.accounts.length}</span></div>
-      <div class="tabs">${tabs}</div>
-      <p class="muted" style="margin:10px 0 0">${esc(t.switchHint)}</p></div>`;
+    const a = s.accounts.find((x) => x.entry_id === s.entryId);
+    const facts = a
+      ? [
+          { icon: "email-outline", text: a.apple_id || a.title },
+          a.read_only ? { icon: "lock-outline", text: t.accountReadOnly, tone: "warn" } : null,
+          a.mail_enabled ? null : { icon: "email-off-outline", text: t.accountNoMail, tone: "warn" },
+          a.mail_enabled && !a.read_only && !a.allow_send ? { icon: "send-lock-outline", text: t.accountNoSend } : null,
+          !a.read_only && !a.allow_delete ? { icon: "delete-off-outline", text: t.accountNoDelete } : null,
+          a.approvals_pending ? { icon: "hand-back-right-outline", text: `${t.approvals}: ${a.approvals_pending}`, tone: "warn" } : null,
+        ]
+      : [];
+    const list = s.accounts.map((x) => ({ id: x.entry_id, name: x.name || x.label, provider: x.provider }));
+    return W.accountBar(list, s.entryId, facts, t.accounts);
   }
 
   // ------------------------------------------------------------ overview
