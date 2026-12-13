@@ -259,6 +259,9 @@ is one call instead of one per message.
 The integration adds **"Frieda"** to the Home Assistant sidebar (admins only, German/English following the HA
 language):
 
+- **Accounts:** with several accounts a switcher at the top, the same in Frieda, Frieda Postfach and Drop It: each
+  account with the name you gave its device (else its account label or provider) and a few facts as chips. On phones
+  the tabs sit at the bottom in every panel. In the integration list it is called **Frieda (iCloud & more)**.
 - **Overview:** whether the MCP endpoint is active (both URLs to copy – for the local address and, if set up, the
   external address and Home Assistant Cloud –, number of reading and writing tools, token rule), the MCP clients that connected recently (name and version from the MCP handshake), whether the LLM API is
   exposed by Home Assistant's own MCP server, and the state of **Frieda Postfach** (running, installed but not linked,

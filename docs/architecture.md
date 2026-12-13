@@ -676,6 +676,8 @@ in seven jobs (Chromium 2, WebKit 5), and takes Playwright's browsers from a cac
 | ADR-65 | Providers as fixed profiles plus "other provider" with servers entered by the admin; no automatic discovery; TLS only | Most users are at a handful of providers; the login and the servers must not be redirected by a forged DNS answer or a downgrade | Unknown providers need the servers typed in; profiles must be kept current |
 | ADR-66 | Tool names by area (`mail_search`, `calendar_list` …); accounts from before 3.0 keep `icloud_…` behind an option; Frieda records every call under the new name | `icloud_` misleads an assistant for a Gmail account; MCP clients keep permissions by name, so a silent rename would break them | Two names per tool in the docs for a while; stored audit, usage and approvals are mapped when they are read |
 | ADR-67 | One refused password stops every login of the account (shared flag, push included) and starts reauth | Telekom, GMX and WEB.DE lock accounts after a few failed logins; retries of several connections would lock it quickly | After a password change at the provider the account waits for the new one instead of trying |
+| ADR-68 | One account switcher and bottom tabs in Frieda UI for every panel; names come from Frieda (`display_names`), accounts without the module get a *Set up* link (`accounts_without`) | Three panels had three ways to pick an account and two tab layouts; people name their devices, not tool suffixes | Modules need UI_API 7; the link opens Home Assistant's add dialog, the module's own config flow still decides |
+| ADR-69 | Tool suffixes and LLM API ids are made unique per account even with equal labels; the approval status tool also looks in the other visible accounts | A tool name that points at two accounts would send a call to the wrong mailbox; the approval message names the unsuffixed status tool | A suffixed name for the second of two equal labels; request ids are random, hidden accounts are never searched |
 
 ---
 
@@ -767,6 +769,7 @@ flowchart LR
 | Q55 | The Telekom server refuses the stored password (it was changed in the customer centre) | No further login from tools, Frieda Postfach's passes or push; Home Assistant asks for the password; after it is entered the account loads again |
 | Q56 | An admin enters an own server with `https://imap.example` or a DAV address with `http://` | The form refuses both before anything is sent; with valid names the account only connects with TLS and a checked certificate |
 | Q57 | Frieda 3.0 is installed over 2.0 with an iCloud account and a Claude connector | The account becomes "iCloud" with the old tool names; Claude keeps working; after switching the names off, Claude sees `mail_search` & co. and the panel shows older entries under the new names |
+| Q58 | Two Gmail accounts, a Telekom account and two accounts both labelled "arbeit" are set up; one more is hidden | Every tool name on the endpoint and every LLM API belongs to exactly one account and calls reach only it; the hidden account appears nowhere; no description carries an address |
 
 ---
 

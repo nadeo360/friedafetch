@@ -323,6 +323,9 @@ Termine verwenden Datumsangaben (`YYYY-MM-DD`), das Enddatum ist dabei **inklusi
 Die Integration legt in der Seitenleiste von Home Assistant den Eintrag **„Frieda“** an (nur für Admins; Deutsch
 oder Englisch je nach HA-Sprache):
 
+- **Konten:** Bei mehreren Konten oben eine Kontoauswahl, gleich in Frieda, Frieda Postfach und Drop It: jedes Konto
+  mit dem Namen, den du seinem Gerät gegeben hast (sonst Kontobezeichnung oder Anbieter), und ein paar Angaben als
+  Chips. Am Handy liegen die Tabs in allen Panels unten. In der Integrationsliste heißt sie **Frieda (iCloud & more)**.
 - **Überblick:** ob der MCP-Endpunkt aktiv ist (beide URLs zum Kopieren – für die lokale Adresse und, falls
   eingerichtet, die externe Adresse und Home Assistant Cloud –, Zahl der lesenden und schreibenden Tools, Token-Regel), welche MCP-Clients sich zuletzt verbunden haben (Name und Version aus dem MCP-Handshake), ob der
   MCP-Server von Home Assistant die LLM-API freigibt, und der Zustand von **Frieda Postfach** (läuft, installiert aber
