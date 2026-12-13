@@ -22,8 +22,10 @@ provider offers them over CalDAV/CardDAV, notes with iCloud. The tools are regis
 **LLM API**, so they are available to every conversation agent that enables the API (Assist, Google Generative AI,
 OpenAI, Ollama …) and to any **MCP client** (Claude, ChatGPT connectors, local agents) through Home Assistant's
 MCP Server integration or the integration's own MCP endpoint. Inbox rules, push delivery and a daily overview
-come with the separate extension [Frieda Postfach](https://github.com/nadeo360/friedafetch-mail).
-The project is named after the maintainer's dog Frieda, who looks out of the cloud in the logo.
+come with the separate extension [Frieda Postfach](https://github.com/nadeo360/friedafetch-mail), GDPR erasure
+requests to data brokers with [Frieda Drop It!](https://github.com/nadeo360/friedafetch-dropit) (see
+[The Frieda family](#the-frieda-family)). The project is named after the maintainer's dog Frieda, who brings the mail
+in the logo.
 
 ## Features
 
@@ -363,10 +365,18 @@ The panel has no external dependencies and talks to the integration via WebSocke
 ## Extensions
 
 Frieda only acts when an AI client or you call it. Everything that runs on its own lives in extensions that attach to
-a Frieda account, reuse its connection and guard rails, and add their tools to it:
+a Frieda account, reuse its connection and guard rails, and add their tools to it.
 
-- [**Frieda Postfach**](https://github.com/nadeo360/friedafetch-mail) (`friedafetch_mail`): inbox rules with push
-  delivery (IMAP IDLE), receipts via rules, the daily overview, a birthday sensor and the rule tools.
+### The Frieda family
+
+| Module | What for |
+|---|---|
+| [**Frieda**](https://github.com/nadeo360/friedafetch) (`friedafetch`) | MCP connector: gives AI assistants controlled access to mail, calendars, contacts and notes – at iCloud, Gmail, Telekom, GMX, WEB.DE, Posteo, mailbox.org or any IMAP provider. The base of the extensions. |
+| [**Frieda Postfach**](https://github.com/nadeo360/friedafetch-mail) (`friedafetch_mail`) | Inbox automation: rules with push, receipts, parcels, the daily overview, optional AI sorting. |
+| [**Frieda Drop It!**](https://github.com/nadeo360/friedafetch-dropit) (`friedafetch_dropit`) | GDPR erasure requests to data brokers: sending in rounds, deadlines, reminders, complaint drafts. |
+
+All three install through the Marketplace (HACS). The extensions attach to an account you set up in Frieda, use its
+connection and show the same account switch in their panels, with the names from Frieda.
 
 ## Security
 

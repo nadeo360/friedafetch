@@ -25,7 +25,9 @@ sowie optional über die **MCP-Server-Integration** von Home Assistant (Model Co
 Claude, ChatGPT-Connectors oder lokale Agenten ausgeliefert. Sie stehen außerdem jedem Home-Assistant-Sprachassistenten
 (Assist, Google Generative AI, OpenAI, Ollama …) zur Verfügung, der diese LLM-API aktiviert hat. Posteingangsregeln,
 Push und Tagesüberblick bringt die eigene Erweiterung [Frieda Postfach](https://github.com/nadeo360/friedafetch-mail)
-mit. Benannt ist das Projekt nach Frieda, der Hündin des Maintainers, die im Logo aus der Wolke schaut.
+mit, Löschanträge an Datenhändler [Frieda Drop It!](https://github.com/nadeo360/friedafetch-dropit) (siehe
+[Die Frieda-Familie](#die-frieda-familie)). Benannt ist das Projekt nach Frieda, der Hündin des Maintainers, die im
+Logo die Post bringt.
 
 ## Funktionsumfang
 
@@ -385,10 +387,18 @@ Integration.
 ## Erweiterungen
 
 Frieda handelt nur, wenn ein KI-Client oder du sie aufrufst. Alles, was selbstständig läuft, steckt in Erweiterungen,
-die sich an ein Frieda-Konto hängen, dessen Verbindung und Leitplanken nutzen und ihm ihre Tools hinzufügen:
+die sich an ein Frieda-Konto hängen, dessen Verbindung und Leitplanken nutzen und ihm ihre Tools hinzufügen.
 
-- [**Frieda Postfach**](https://github.com/nadeo360/friedafetch-mail) (`friedafetch_mail`): Posteingangsregeln mit
-  Push (IMAP IDLE), Belege per Regel, Tagesüberblick, Geburtstags-Sensor und die Regel-Tools.
+### Die Frieda-Familie
+
+| Modul | Wofür |
+|---|---|
+| [**Frieda**](https://github.com/nadeo360/friedafetch) (`friedafetch`) | MCP-Connector: gibt KI-Assistenten kontrollierten Zugriff auf Mail, Kalender, Kontakte und Notizen – bei iCloud, Gmail, Telekom, GMX, WEB.DE, Posteo, mailbox.org oder jedem IMAP-Anbieter. Grundlage der Erweiterungen. |
+| [**Frieda Postfach**](https://github.com/nadeo360/friedafetch-mail) (`friedafetch_mail`) | Posteingangs-Automatik: Regeln mit Push, Belege, Pakete, Tagesüberblick, optionale KI-Sortierung. |
+| [**Frieda Drop It!**](https://github.com/nadeo360/friedafetch-dropit) (`friedafetch_dropit`) | Löschanträge nach der DSGVO an Datenhändler: Versand in Runden, Fristen, Erinnerungen, Beschwerde-Entwürfe. |
+
+Alle drei installierst du über den Marketplace (HACS). Die Erweiterungen hängen sich an ein Konto, das du in Frieda eingerichtet
+hast, nutzen dessen Verbindung und zeigen im Panel dieselbe Kontoauswahl mit den Namen aus Frieda.
 
 ## Sicherheit
 
