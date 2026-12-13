@@ -82,3 +82,12 @@ def display_names(hass: HomeAssistant, entries: Iterable[ConfigEntry]) -> dict[s
         if sum(1 for n in names.values() if n == name) > 1:
             names[entry.entry_id] = f"{name} · {entry.data.get(CONF_APPLE_ID, '')}"
     return names
+
+
+def accounts_without(hass: HomeAssistant, domain: str) -> list[dict[str, str]]:
+    """Frieda accounts that an extension (``domain``) is not set up for yet, for a "set up" link in its panel."""
+    taken = {e.data.get("account") for e in hass.config_entries.async_entries(domain)}
+    free = [e for e in hass.config_entries.async_loaded_entries(DOMAIN) if e.entry_id not in taken]
+    free.sort(key=lambda e: e.created_at)
+    names = display_names(hass, free)
+    return [{"entry_id": e.entry_id, "name": names[e.entry_id], "provider": provider_id(e.data)} for e in free]

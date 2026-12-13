@@ -1,6 +1,6 @@
 {
   "domain": "friedafetch",
-  "name": "Frieda (iCloud)",
+  "name": "Frieda (iCloud & more)",
   "after_dependencies": [
     "mcp_server"
   ],

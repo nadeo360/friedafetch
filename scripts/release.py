@@ -235,7 +235,7 @@ def integration(root: Path) -> tuple[str, dict]:
 
 
 def title(manifest: dict, version: str) -> str:
-    """The release title: Frieda (iCloud) becomes "Frieda 2.0.17", Frieda Postfach "Frieda Postfach 1.0.24"."""
+    """The release title: Frieda (iCloud & more) becomes "Frieda 2.0.17", Frieda Postfach "Frieda Postfach 1.0.24"."""
     return f"{re.sub(r'\s*\(.*\)$', '', manifest['name'])} {version}"
 
 

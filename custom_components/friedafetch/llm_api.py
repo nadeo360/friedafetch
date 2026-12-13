@@ -21,6 +21,7 @@ from .const import (
     CONF_ENABLE_CONTACTS,
     CONF_ENABLE_MAIL,
     CONF_ENABLE_NOTES,
+    CONF_EXPOSE,
     CONF_LEGACY_TOOL_NAMES,
     CONF_READ_ONLY,
     CONF_SEND_DELAY,
@@ -33,9 +34,11 @@ from .const import (
     DEFAULT_ENABLE_CONTACTS,
     DEFAULT_ENABLE_MAIL,
     DEFAULT_ENABLE_NOTES,
+    DEFAULT_EXPOSE,
     DEFAULT_LEGACY_TOOL_NAMES,
     DEFAULT_READ_ONLY,
     DEFAULT_SEND_DELAY,
+    DOMAIN,
     LLM_API_ID,
     LLM_API_NAME,
     MAX_SEND_DELAY,
@@ -96,11 +99,23 @@ class ApprovalStatus(ICloudTool):
     parameters = vol.Schema({vol.Required("request_id"): str})
 
     async def run(self, hass, args):
-        if self.clients.approvals is None:
-            raise ValueError("Approvals are not enabled")
+        own = self.clients.approvals
         try:
-            return self.clients.approvals.status(args["request_id"])
+            if own is None:
+                raise ApprovalError("Approvals are not enabled")
+            return own.status(args["request_id"])
         except ApprovalError as err:
+            # On the MCP endpoint a further account's status tool carries a suffix, but the approval message names
+            # the plain one: look the (random, unguessable) request id up in the other accounts that assistants
+            # may see. Hidden accounts stay out.
+            for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+                other = getattr(entry.runtime_data, "approvals", None)
+                if other is None or other is own or not entry.options.get(CONF_EXPOSE, DEFAULT_EXPOSE):
+                    continue
+                try:
+                    return other.status(args["request_id"])
+                except ApprovalError:
+                    continue
             raise ValueError(str(err)) from err
 
 

@@ -278,8 +278,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ICloudConfigEntry) -> bo
             api = ICloudLLMAPI(hass, clients, api_id=api_id, name=f"{LLM_API_NAME} – {label}", account=apple_id)
             try:
                 unregister = llm.async_register_api(hass, api)
-            except HomeAssistantError as err:
-                raise ConfigEntryError(f"LLM API '{api_id}' already registered") from err
+            except HomeAssistantError:
+                # two accounts with the same label: keep them apart by the entry instead of refusing to load
+                api_id = f"{LLM_API_ID}_{label}_{entry.entry_id[-6:].lower()}"
+                api = ICloudLLMAPI(hass, clients, api_id=api_id, name=f"{LLM_API_NAME} – {label}", account=apple_id)
+                try:
+                    unregister = llm.async_register_api(hass, api)
+                except HomeAssistantError as err:
+                    raise ConfigEntryError(f"LLM API '{api_id}' already registered") from err
         entry.async_on_unload(unregister)
     entry.async_on_unload(clients.mail.async_close)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))

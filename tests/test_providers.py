@@ -442,3 +442,66 @@ async def test_tool_description_names_the_provider_not_the_address(hass: HomeAss
     labelled = _entry("gmail", "ben@gmail.com", 2, account_label="arbeit")
     labelled.add_to_hass(hass)
     assert ServedTool(name="x", tool=tool, entry=labelled).description == "Search mail. (account: arbeit, Gmail)"  # type: ignore[arg-type]
+
+
+async def test_many_accounts_stay_apart(hass: HomeAssistant, mail_login: AsyncMock) -> None:
+    """Two Gmail accounts, a Telekom account, two with the same label and a hidden one: every tool name on the MCP
+    endpoint and every LLM API belongs to exactly one account, and a call reaches that account only."""
+    from custom_components.friedafetch.const import CONF_ACCOUNT_LABEL  # noqa: PLC0415
+    from custom_components.friedafetch.mcp_http import async_served_tools  # noqa: PLC0415
+
+    entries = [
+        _entry("gmail", "anna@gmail.com", 0),
+        _entry("gmail", "ben@gmail.com", 1),
+        _entry("telekom", "carla@t-online.de", 2, **{CONF_ACCOUNT_LABEL: "arbeit"}),
+        _entry("gmail", "dora@gmail.com", 3, **{CONF_ACCOUNT_LABEL: "arbeit"}),
+        _entry("gmail", "eva@gmail.com", 4, **{CONF_EXPOSE: False}),
+    ]
+    for entry in entries:
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert all(e.state is ConfigEntryState.LOADED for e in entries)
+
+    served = async_served_tools(hass)
+    names = [s.name for s in served]
+    assert len(names) == len(set(names))  # no name points at two accounts
+    owners = {s.entry.entry_id for s in served}
+    assert entries[4].entry_id not in owners  # hidden from assistants
+    search = {s.name: s.entry.data[CONF_APPLE_ID] for s in served if s.tool.name == "mail_search"}
+    assert search["mail_search"] == "anna@gmail.com"
+    assert search["mail_search_gmail_ben"] == "ben@gmail.com"
+    assert search["mail_search_arbeit"] == "carla@t-online.de"
+    dora = next(n for n, login in search.items() if login == "dora@gmail.com")
+    assert dora.startswith("mail_search_arbeit_") and dora != "mail_search_arbeit"
+    # no address in the descriptions, only label and provider
+    assert all("@" not in s.description for s in served)
+
+    apis = [a.id for a in llm.async_get_apis(hass) if a.id.startswith(LLM_API_ID)]
+    assert len(apis) == len(set(apis)) == 4  # the hidden account has none
+
+    # each tool runs against its own account's mail client
+    for s in served:
+        if s.tool.name == "mail_list_mailboxes":
+            assert s.tool.clients is s.entry.runtime_data  # type: ignore[attr-defined]
+
+
+async def test_approval_status_finds_the_request_of_another_account(hass: HomeAssistant, mail_login: AsyncMock) -> None:
+    from custom_components.friedafetch.approvals import ApprovalError  # noqa: PLC0415
+    from custom_components.friedafetch.const import CONF_APPROVAL_SEND  # noqa: PLC0415
+    from custom_components.friedafetch.mcp_http import async_served_tools  # noqa: PLC0415
+
+    on = {CONF_APPROVAL_SEND: True}
+    first, second = _entry("gmail", "anna@gmail.com", 0, **on), _entry("gmail", "ben@gmail.com", 1, **on)
+    for entry in (first, second):
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    status = {s.name: s.tool for s in async_served_tools(hass) if s.tool.name == "frieda_approval_status"}
+    plain = status["frieda_approval_status"]
+    with (
+        patch.object(first.runtime_data.approvals, "status", side_effect=ApprovalError("not found")),
+        patch.object(second.runtime_data.approvals, "status", return_value={"id": "ab12cd34", "status": "executed"}),
+    ):
+        result = await plain.run(hass, {"request_id": "ab12cd34"})  # type: ignore[attr-defined]
+    assert result["status"] == "executed"

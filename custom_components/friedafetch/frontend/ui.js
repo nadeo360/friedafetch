@@ -7,7 +7,7 @@
    Layouts are stored per Home Assistant user in HA's frontend user data, so they survive restarts and follow the
    user to other devices. */
 
-export const UI_API = 6; // 6: accountBar(); 2: donut(), Layout.opt()/setOpt(); 3: keepScroll(); 4: keepFocus(), mount(), announce(), .chead; 5: renderTabs(), bindTabs()
+export const UI_API = 7; // 7: accountBar(pending), navigate(); 6: accountBar(); 2: donut(), Layout.opt()/setOpt(); 3: keepScroll(); 4: keepFocus(), mount(), announce(), .chead; 5: renderTabs(), bindTabs()
 
 // ------------------------------------------------------------------ helpers
 const escape = (s) =>
@@ -444,14 +444,26 @@ export function renderTabs(tabs, current, label) {
 // The account switcher of all panels: one segment per account (a coloured initial by provider and the name the user
 // gave it), and next to it a few quiet facts of the chosen account as chips. accounts: [{ id, name, provider }];
 // facts: [{ icon, text, tone }] with tone "", "ok" or "warn". The segments carry data-action="account" data-id.
-export function accountBar(accounts, current, facts, label) {
+// pending: [{ id, name, provider }] accounts the module is not set up for yet, shown after the segments as a quiet
+// "set up" link (data-action="nav" data-href=setupHref, see navigate()); pendingText names the action ("Einrichten").
+export function accountBar(accounts, current, facts, label, pending = [], setupHref = "", pendingText = "") {
   const seg = (a) => {
     const on = a.id === current;
     const initial = String(a.name || "?").trim().charAt(0).toUpperCase();
     return `<button class="seg acc-seg ${on ? "on" : ""}" data-action="account" data-id="${escape(a.id)}" aria-pressed="${on}"><span class="acc-av" data-p="${escape(a.provider || "")}" aria-hidden="true">${escape(initial)}</span><span class="acc-name">${escape(a.name)}</span></button>`;
   };
   const fact = (f) => `<span class="acc-fact ${escape(f.tone || "")}">${f.icon ? ico(f.icon) : ""}<span>${escape(f.text)}</span></span>`;
-  return `<div class="acc-bar"><div class="segs" role="group" aria-label="${escape(label)}">${accounts.map(seg).join("")}</div><div class="acc-facts">${facts.filter((f) => f && f.text).map(fact).join("")}</div></div>`;
+  const add = (a) =>
+    `<button class="acc-add" data-action="nav" data-href="${escape(setupHref)}"><span class="acc-av" data-p="${escape(a.provider || "")}" aria-hidden="true">${ico("plus")}</span><span class="acc-name">${escape(a.name)}</span><span class="acc-cta">${escape(pendingText)}</span></button>`;
+  const adds = pending.length && setupHref ? `<div class="acc-adds">${pending.map(add).join("")}</div>` : "";
+  return `<div class="acc-bar"><div class="segs acc-segs" role="group" aria-label="${escape(label)}">${accounts.map(seg).join("")}</div>${adds}<div class="acc-facts">${facts.filter((f) => f && f.text).map(fact).join("")}</div></div>`;
+}
+
+// Open a page of Home Assistant (e.g. "/config/integrations/dashboard/add?domain=…") the way its own links do.
+export function navigate(href) {
+  if (!href) return;
+  history.pushState(null, "", href);
+  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
 }
 
 // Click and the arrow keys (Home/End too) choose a tab; onSelect(id) redraws the panel.
@@ -662,6 +674,15 @@ const WIDGET_STYLE = `
   /* account switcher (accountBar) */
   .acc-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 2px 0 16px; }
   .acc-bar .segs { margin: 0; max-width: 100%; }
+  /* one row, never wrapped: more accounts scroll sideways */
+  .acc-bar .acc-segs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .acc-bar .acc-segs::-webkit-scrollbar { display: none; }
+  .acc-segs button.seg { flex: none; }
+  .acc-adds { display: flex; gap: 6px; flex-wrap: wrap; }
+  button.acc-add { display: inline-flex; align-items: center; gap: 8px; min-height: 0; height: 36px; padding: 0 14px 0 5px; border-radius: 10px; border: 1px dashed color-mix(in srgb, var(--secondary-text-color) 45%, transparent); background: transparent; color: var(--secondary-text-color); font: inherit; font-size: 14px; cursor: pointer; }
+  button.acc-add:hover { border-color: var(--primary-color); color: var(--primary-text-color); }
+  button.acc-add .acc-av { background: transparent !important; color: var(--secondary-text-color); border: 1px dashed currentColor; box-sizing: border-box; --mdc-icon-size: 14px; }
+  button.acc-add .acc-cta { color: var(--primary-color); font-weight: 500; }
   button.seg.acc-seg { padding: 5px 14px 5px 5px; font-size: 14px; gap: 8px; }
   .acc-seg .acc-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
   .acc-av { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12px; font-weight: 600; color: #fff; background: var(--secondary-text-color); }
@@ -679,7 +700,7 @@ const WIDGET_STYLE = `
   @media (max-width: 600px) {
     .acc-bar { gap: 8px; }
     .acc-bar .segs { display: flex; width: 100%; box-sizing: border-box; }
-    button.seg.acc-seg { flex: 1 1 0; min-width: 0; justify-content: flex-start; }
+    .acc-seg .acc-name { max-width: 150px; }
   }
   .segs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 10px; background: var(--secondary-background-color, #f0f0f0); }
   button.seg { display: inline-flex; align-items: center; gap: 6px; background: transparent; color: var(--frieda-text-on-fill); padding: 5px 12px; border-radius: 8px; font-size: 13px; min-height: 0; border: none; }

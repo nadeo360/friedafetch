@@ -140,8 +140,12 @@ def async_served_tools(
     the tools of those areas are served (the rights of the access token, see access.py).
     """
     served: list[ServedTool] = []
+    used: set[str] = set()
     for index, entry in enumerate(_loaded_entries(hass)):
         suffix = "" if index == 0 else _tool_suffix(entry)
+        if suffix in used:  # two accounts with the same label: no tool name may point at two accounts
+            suffix = f"{suffix or '_'}_{entry.entry_id[-6:].lower()}".replace("__", "_")
+        used.add(suffix)
         for tool in build_tools(entry.runtime_data):
             if profile == "readonly" and not _is_read_only(tool):
                 continue
@@ -313,7 +317,7 @@ def _initialize_result(hass: HomeAssistant, params: dict[str, Any], version: str
         # the client's revision when it is known, else the newest one: the client then decides whether it can go on
         "protocolVersion": requested if requested in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[-1],
         "capabilities": {"tools": {"listChanged": False}},
-        "serverInfo": {"name": SERVER_NAME, "version": version},
+        "serverInfo": {"name": SERVER_NAME, "title": "Frieda (iCloud & more)", "version": version},
         "instructions": _instructions(hass, profile),
     }
 

@@ -174,4 +174,4 @@ def has_notes(data: Mapping[str, Any]) -> bool:
 def provider_name(data: Mapping[str, Any]) -> str:
     """Name for texts: "iCloud", "Gmail", … or "mail" for a server the user entered."""
     p = provider_of(data)
-    return PROVIDERS[p.id].name if p.id != OTHER else "mail"
+    return PROVIDERS[p.id].name.split(" (")[0] if p.id != OTHER else "mail"  # "Telekom", not its domains
