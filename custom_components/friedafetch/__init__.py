@@ -1,4 +1,4 @@
-"""Frieda: expose iCloud calendars, contacts, mail and notes as LLM/MCP tools."""
+"""Frieda: expose mail, calendars, contacts and notes of iCloud and other providers as LLM/MCP tools."""
 
 from __future__ import annotations
 
@@ -33,8 +33,6 @@ from .audit import AuditLog
 from .caldav_client import ICloudCalDav
 from .carddav_client import ICloudCardDav
 from .const import (
-    CALDAV_URL,
-    CARDDAV_URL,
     CONF_APP_PASSWORD,
     CONF_APPLE_ID,
     CONF_APPROVAL_DELETE,
@@ -44,7 +42,9 @@ from .const import (
     CONF_APPROVAL_TIMEOUT,
     CONF_ATTACHMENTS_DIR,
     CONF_ENABLE_MAIL,
+    CONF_EXPOSE,
     CONF_FROM_ADDRESS,
+    CONF_LEGACY_TOOL_NAMES,
     CONF_SEND_DELAY,
     DEFAULT_APPROVAL_DELETE,
     DEFAULT_APPROVAL_MASS,
@@ -52,17 +52,15 @@ from .const import (
     DEFAULT_APPROVAL_TIMEOUT,
     DEFAULT_ATTACHMENTS_DIR,
     DEFAULT_ENABLE_MAIL,
+    DEFAULT_EXPOSE,
+    DEFAULT_LEGACY_TOOL_NAMES,
     DEFAULT_SEND_DELAY,
     DOMAIN,
-    IMAP_HOST,
-    IMAP_PORT,
     LLM_API_ID,
     LLM_API_NAME,
     MOBILE_ACTION_EVENT,
     NOTES_MAILBOX,
     REQUEST_TIMEOUT,
-    SMTP_HOST,
-    SMTP_PORT,
 )
 from .dav import DavAuthError, DavClient, DavError
 from .frontend import async_remove_frontend, async_setup_frontend
@@ -71,11 +69,22 @@ from .install_check import async_check_install
 from .integrity import async_check_integrity
 from .live import async_notify
 from .llm_api import ICloudClients, ICloudLLMAPI
-from .mail import ICloudMail
+from .mail import ICloudMail, MailAuthError, MailError
 from .mcp_http import STREAMABLE_API
 from .mcp_http import async_register as async_register_mcp_http
 from .notes import ICloudNotes
+from .providers import (
+    CONF_PROVIDER,
+    ICLOUD,
+    SMTP_SSL,
+    has_calendar,
+    has_contacts,
+    has_notes,
+    provider_name,
+    provider_of,
+)
 from .state import AccountState
+from .tool_names import served_name
 from .usage import async_get_usage
 
 _LOGGER = logging.getLogger(__name__)
@@ -122,39 +131,51 @@ def _attachment_base(hass: HomeAssistant, configured: str | None) -> Path | None
 
 
 def build_clients(hass: HomeAssistant, entry: ConfigEntry) -> ICloudClients:
-    """Create the iCloud clients for a config entry."""
-    apple_id: str = entry.data[CONF_APPLE_ID]
+    """Create the clients of an account (iCloud or another provider) for a config entry."""
+    login: str = entry.data[CONF_APPLE_ID]  # the login of every provider (historic key)
     password: str = entry.data[CONF_APP_PASSWORD]
+    provider = provider_of(entry.data)
     session = async_get_clientsession(hass)
-    dav = DavClient(session, apple_id, password, timeout=REQUEST_TIMEOUT)
+    dav = DavClient(session, login, password, timeout=REQUEST_TIMEOUT)
     tz = dt_util.get_default_time_zone()
 
-    shared: dict[str, Any] = {}  # mailbox list, shared by all connections of the account
+    # facts all connections of the account share: the mailbox list, and whether the server refused the password
+    shared: dict[str, Any] = {}
 
     def new_mail() -> ICloudMail:
         """A further, independent IMAP/SMTP client for the same account (e.g. for background automation)."""
         return ICloudMail(
-            apple_id,
+            login,
             password,
-            from_address=entry.options.get(CONF_FROM_ADDRESS) or entry.data.get(CONF_FROM_ADDRESS) or apple_id,
-            imap_host=IMAP_HOST,
-            imap_port=IMAP_PORT,
-            smtp_host=SMTP_HOST,
-            smtp_port=SMTP_PORT,
+            from_address=entry.options.get(CONF_FROM_ADDRESS) or entry.data.get(CONF_FROM_ADDRESS) or login,
+            imap_host=provider.imap_host,
+            imap_port=provider.imap_port,
+            smtp_host=provider.smtp_host,
+            smtp_port=provider.smtp_port,
+            smtp_ssl=provider.smtp_security == SMTP_SSL,
             timeout=REQUEST_TIMEOUT,
             ssl_context=client_context(),
             shared=shared,
+            provider=provider.id,
         )
 
     mail = new_mail()
+    # without CalDAV/CardDAV (e.g. Gmail) the clients exist but are never used: their tools are not offered
     clients = ICloudClients(
-        caldav=ICloudCalDav(dav, CALDAV_URL, tz),
-        carddav=ICloudCardDav(dav, CARDDAV_URL),
+        caldav=ICloudCalDav(dav, provider.caldav_url or "", tz),
+        carddav=ICloudCardDav(dav, provider.carddav_url or ""),
         mail=mail,
         notes=ICloudNotes(mail, NOTES_MAILBOX),
         options=dict(entry.options),
     )
     clients.mail_factory = new_mail
+    clients.provider = provider.id
+    clients.provider_name = provider_name(entry.data)
+    clients.features = {"mail"}
+    clients.features |= {"calendar"} if has_calendar(entry.data) else set()
+    clients.features |= {"contacts"} if has_contacts(entry.data) else set()
+    clients.features |= {"notes"} if has_notes(entry.data) else set()
+    shared["on_auth_failed"] = lambda: entry.async_start_reauth(hass)
     return clients
 
 
@@ -162,12 +183,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ICloudConfigEntry) -> bo
     """Set up Frieda from a config entry."""
     clients = build_clients(hass, entry)
 
-    try:
-        await clients.caldav.async_discover()
-    except DavAuthError as err:
-        raise ConfigEntryAuthFailed("iCloud rejected the app-specific password") from err
-    except DavError as err:
-        raise ConfigEntryNotReady(f"Cannot reach iCloud: {err}") from err
+    name = clients.provider_name
+    if "calendar" in clients.features:
+        try:
+            await clients.caldav.async_discover()
+        except DavAuthError as err:
+            raise ConfigEntryAuthFailed(f"{name} rejected the password") from err
+        except DavError as err:
+            raise ConfigEntryNotReady(f"Cannot reach {name}: {err}") from err
+    else:
+        try:
+            await clients.mail.async_test_login()
+        except MailAuthError as err:
+            raise ConfigEntryAuthFailed(f"{name} rejected the password") from err
+        except MailError as err:
+            raise ConfigEntryNotReady(f"Cannot reach the mail server of {name}: {err}") from err
 
     entry.runtime_data = clients
 
@@ -214,6 +244,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ICloudConfigEntry) -> bo
             language=hass.config.language or "en",
         )
         clients.approvals = approvals
+        approvals.status_tool = served_name(
+            "frieda_approval_status", bool(opts.get(CONF_LEGACY_TOOL_NAMES, DEFAULT_LEGACY_TOOL_NAMES))
+        )
         await approvals.async_record_interrupted(approvals.restore(stored.get("approvals")))
         approvals.on_change = changed("approvals")
         state.register("approvals", approvals.export)
@@ -222,7 +255,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ICloudConfigEntry) -> bo
     clients.entry_id = entry.entry_id
     clients.usage = await async_get_usage(hass)
 
-    # attachments (tool icloud_save_attachments; extensions may use the store too)
+    # attachments (tool mail_save_attachments; extensions may use the store too)
     if opts.get(CONF_ENABLE_MAIL, DEFAULT_ENABLE_MAIL):
         base = await hass.async_add_executor_job(_attachment_base, hass, opts.get(CONF_ATTACHMENTS_DIR))
         if base is not None:
@@ -234,18 +267,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ICloudConfigEntry) -> bo
 
     apple_id = entry.data[CONF_APPLE_ID]
     label = account_label(entry)
-    try:
-        api = ICloudLLMAPI(hass, clients, api_id=LLM_API_ID, name=LLM_API_NAME, account=apple_id)
-        unregister = llm.async_register_api(hass, api)
-    except HomeAssistantError:
-        # a further iCloud account: register under a distinct, readable id
-        api_id = f"{LLM_API_ID}_{label}"
-        api = ICloudLLMAPI(hass, clients, api_id=api_id, name=f"{LLM_API_NAME} – {label}", account=apple_id)
+    api = None
+    if opts.get(CONF_EXPOSE, DEFAULT_EXPOSE):  # else no assistant sees the account (Frieda Postfach still works)
         try:
+            api = ICloudLLMAPI(hass, clients, api_id=LLM_API_ID, name=LLM_API_NAME, account=apple_id)
             unregister = llm.async_register_api(hass, api)
-        except HomeAssistantError as err:
-            raise ConfigEntryError(f"LLM API '{api_id}' already registered") from err
-    entry.async_on_unload(unregister)
+        except HomeAssistantError:
+            # a further account: register under a distinct, readable id
+            api_id = f"{LLM_API_ID}_{label}"
+            api = ICloudLLMAPI(hass, clients, api_id=api_id, name=f"{LLM_API_NAME} – {label}", account=apple_id)
+            try:
+                unregister = llm.async_register_api(hass, api)
+            except HomeAssistantError as err:
+                raise ConfigEntryError(f"LLM API '{api_id}' already registered") from err
+        entry.async_on_unload(unregister)
     entry.async_on_unload(clients.mail.async_close)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
@@ -258,7 +293,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ICloudConfigEntry) -> bo
     # Own Streamable-HTTP MCP endpoint (registered once; serves the tools of all loaded entries)
     integration = await async_get_integration(hass, DOMAIN)
     async_register_mcp_http(hass, str(integration.version or "0.0.0"))
-    _LOGGER.info("Frieda ready; LLM API '%s' registered, MCP endpoint at %s", api.id, STREAMABLE_API)
+    _LOGGER.info("Frieda ready; LLM API '%s', MCP endpoint at %s", api.id if api else "(hidden)", STREAMABLE_API)
     async_dispatcher_send(hass, SIGNAL_ACCOUNT_READY, entry.entry_id)
 
     async def _check_moved_rules(_hass: HomeAssistant) -> None:
@@ -290,6 +325,21 @@ async def _async_check_moved_rules(hass: HomeAssistant, entry: ConfigEntry) -> N
         )
     else:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """1.2 (Frieda 3.0): accounts from before know only iCloud and keep their tool names (icloud_…)."""
+    if entry.version > 1:
+        return False  # from a newer Frieda
+    if entry.minor_version < 2:
+        hass.config_entries.async_update_entry(
+            entry,
+            data={CONF_PROVIDER: ICLOUD, **entry.data},
+            options={CONF_LEGACY_TOOL_NAMES: True, **entry.options},
+            minor_version=2,
+        )
+        _LOGGER.info("Account %s: tool names stay icloud_… until the option is switched off", account_label(entry))
+    return True
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:

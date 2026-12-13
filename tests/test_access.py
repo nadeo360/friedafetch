@@ -23,21 +23,21 @@ async def test_every_tool_has_the_area_it_should(hass: HomeAssistant, mock_disco
     scopes = {s.name: tool_scope(s.tool) for s in async_served_tools(hass)}
     assert set(scopes.values()) <= set(SCOPES)
     expected = {
-        "icloud_search_mail": READ,
-        "icloud_list_events": READ,
-        "icloud_send_mail": "send",
-        "icloud_unsubscribe": "send",  # an unsubscription may send a mail
-        "icloud_move_mail": "mail",
-        "icloud_mark_mail": "mail",
-        "icloud_save_attachments": "mail",
-        "icloud_create_event": "calendar",
-        "icloud_update_event": "calendar",
-        "icloud_create_contact": "contacts",
-        "icloud_update_note": "notes",
-        "icloud_delete_mail": "delete",
-        "icloud_delete_event": "delete",
-        "icloud_delete_contact": "delete",
-        "icloud_delete_note": "delete",
+        "mail_search": READ,
+        "calendar_list_events": READ,
+        "mail_send": "send",
+        "mail_unsubscribe": "send",  # an unsubscription may send a mail
+        "mail_move": "mail",
+        "mail_mark": "mail",
+        "mail_save_attachments": "mail",
+        "calendar_create_event": "calendar",
+        "calendar_update_event": "calendar",
+        "contacts_create": "contacts",
+        "notes_update": "notes",
+        "mail_delete": "delete",
+        "calendar_delete_event": "delete",
+        "contacts_delete": "delete",
+        "notes_delete": "delete",
     }
     assert {name: scopes[name] for name in expected} == expected
     # nothing that changes anything is counted as reading
@@ -54,7 +54,7 @@ async def test_a_token_sees_and_calls_only_its_areas(
     await _setup(hass, _entry())
     client = await hass_client()
     everything = await _names(client)
-    assert "icloud_delete_mail" in everything  # no entry yet: all areas, as before
+    assert "mail_delete" in everything  # no entry yet: all areas, as before
 
     token = hass.auth.async_validate_access_token(hass_access_token)
     assert token is not None
@@ -68,10 +68,10 @@ async def test_a_token_sees_and_calls_only_its_areas(
     await ws.send_json({"id": 2, "type": "friedafetch/access/set", "token_id": token.id, "scopes": ["calendar"]})
     assert (await ws.receive_json())["success"]
     names = await _names(client)
-    assert "icloud_create_event" in names and "icloud_search_mail" in names  # reading always stays
-    assert not {"icloud_send_mail", "icloud_move_mail", "icloud_delete_event", "icloud_create_contact"} & names
+    assert "calendar_create_event" in names and "mail_search" in names  # reading always stays
+    assert not {"mail_send", "mail_move", "calendar_delete_event", "contacts_create"} & names
 
-    error, data = await _call_tool(client, "icloud_send_mail", {"to": ["a@example.com"], "subject": "x", "body": "y"})
+    error, data = await _call_tool(client, "mail_send", {"to": ["a@example.com"], "subject": "x", "body": "y"})
     assert error and data["code"] == "not_permitted"
     error, data = await _call_tool(client, "icloud_no_such_tool", {})
     assert error and data["code"] == "unknown_tool"
@@ -104,10 +104,9 @@ async def test_new_tokens_can_start_read_only(
     new = await hass_client(hass.auth.async_create_access_token(refresh))
     names = await _names(new)
     assert names and all(
-        n.startswith(("icloud_list", "icloud_search", "icloud_get", "icloud_find", "icloud_upcoming", "icloud_mailbox"))
-        for n in names
+        n.split("_", 1)[1].startswith(("list", "search", "get", "find", "upcoming", "stats")) for n in names
     )
-    assert "icloud_delete_mail" in await _names(old)  # the earlier token keeps what it had
+    assert "mail_delete" in await _names(old)  # the earlier token keeps what it had
 
     access = await async_get_access(hass)
     item = next(t for t in access.tokens() if t["id"] == refresh.id)
@@ -130,7 +129,7 @@ async def test_the_readonly_endpoint_stays_read_only_whatever_the_token_may(
         READONLY_API, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers=HEADERS
     )
     names = {t["name"] for t in (await response.json())["result"]["tools"]}
-    assert names and not any(n in names for n in ("icloud_send_mail", "icloud_move_mail", "icloud_delete_mail"))
+    assert names and not any(n in names for n in ("mail_send", "mail_move", "mail_delete"))
 
 
 async def test_access_commands_are_for_admins(

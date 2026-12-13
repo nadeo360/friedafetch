@@ -34,6 +34,7 @@ HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "app
 
 def _entry(apple_id: str = APPLE_ID, **options: Any) -> MockConfigEntry:
     return MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         title=apple_id,
         unique_id=apple_id,
@@ -105,11 +106,11 @@ async def test_tools_list(hass: HomeAssistant, entry: MockConfigEntry, hass_clie
     client = await hass_client()
     data = await _rpc(client, "tools/list")
     tools = {tool["name"]: tool for tool in data["result"]["tools"]}
-    assert len(tools) == 29  # with icloud_save_attachments: Frieda's own attachment folder is always there
-    assert "icloud_list_calendars" in tools
-    assert "icloud_delete_mail" in tools
+    assert len(tools) == 29  # with mail_save_attachments: Frieda's own attachment folder is always there
+    assert "calendar_list" in tools
+    assert "mail_delete" in tools
 
-    get_event = tools["icloud_get_event"]
+    get_event = tools["calendar_get_event"]
     assert get_event["inputSchema"]["type"] == "object"
     assert get_event["inputSchema"]["properties"]["calendar_id"] == {"type": "string"}
     assert sorted(get_event["inputSchema"]["required"]) == ["calendar_id", "uid"]
@@ -117,15 +118,15 @@ async def test_tools_list(hass: HomeAssistant, entry: MockConfigEntry, hass_clie
     assert get_event["annotations"]["destructiveHint"] is False
     assert get_event["description"]
 
-    list_events = tools["icloud_list_events"]
+    list_events = tools["calendar_list_events"]
     assert list_events["inputSchema"]["properties"]["calendar_ids"]["type"] == "array"
     assert "required" not in list_events["inputSchema"]
 
-    delete = tools["icloud_delete_contact"]
+    delete = tools["contacts_delete"]
     assert delete["annotations"]["readOnlyHint"] is False
     assert delete["annotations"]["destructiveHint"] is True
 
-    assert tools["icloud_list_calendars"]["inputSchema"] == {"type": "object", "properties": {}}
+    assert tools["calendar_list"]["inputSchema"] == {"type": "object", "properties": {}}
 
 
 async def test_tools_list_respects_options(hass: HomeAssistant, mock_discover: AsyncMock, hass_client) -> None:
@@ -133,9 +134,9 @@ async def test_tools_list_respects_options(hass: HomeAssistant, mock_discover: A
     client = await hass_client()
     data = await _rpc(client, "tools/list")
     names = {tool["name"] for tool in data["result"]["tools"]}
-    assert "icloud_list_calendars" in names
-    assert "icloud_delete_contact" not in names
-    assert "icloud_send_mail" not in names
+    assert "calendar_list" in names
+    assert "contacts_delete" not in names
+    assert "mail_send" not in names
     assert all(tool["annotations"]["readOnlyHint"] for tool in data["result"]["tools"])
 
 
@@ -178,7 +179,7 @@ async def test_tools_call(hass: HomeAssistant, entry: MockConfigEntry, hass_clie
         new_callable=AsyncMock,
         return_value=[{"uid": "1", "full_name": "Max Mustermann"}],
     ) as search:
-        is_error, payload = await _call_tool(client, "icloud_search_contacts", {"query": "max", "limit": 5})
+        is_error, payload = await _call_tool(client, "contacts_search", {"query": "max", "limit": 5})
     search.assert_awaited_once_with("max", limit=5)
     assert is_error is False
     assert payload == {"count": 1, "contacts": [{"uid": "1", "full_name": "Max Mustermann"}]}
@@ -189,15 +190,15 @@ async def test_tools_call(hass: HomeAssistant, entry: MockConfigEntry, hass_clie
         new_callable=AsyncMock,
         side_effect=ContactNotFound("Contact 'x' not found"),
     ):
-        is_error, payload = await _call_tool(client, "icloud_get_contact", {"uid": "x"})
+        is_error, payload = await _call_tool(client, "contacts_get", {"uid": "x"})
     assert is_error is True
     assert payload["code"] == "not_found"
 
     # schema validation: missing required argument / wrong type
-    is_error, payload = await _call_tool(client, "icloud_get_contact", {})
+    is_error, payload = await _call_tool(client, "contacts_get", {})
     assert is_error is True
     assert payload["code"] == "invalid_arguments"
-    is_error, payload = await _call_tool(client, "icloud_search_contacts", {"query": "x", "limit": "viele"})
+    is_error, payload = await _call_tool(client, "contacts_search", {"query": "x", "limit": "viele"})
     assert is_error is True
     assert payload["code"] == "invalid_arguments"
 
@@ -216,7 +217,7 @@ async def test_tools_call_mail(
         new_callable=AsyncMock,
         return_value=[{"name": "INBOX", "unread": 2}],
     ):
-        is_error, payload = await _call_tool(client, "icloud_list_mailboxes", {})
+        is_error, payload = await _call_tool(client, "mail_list_mailboxes", {})
     assert is_error is False
     assert payload["mailboxes"] == [{"name": "INBOX", "unread": 2}]
 
@@ -331,7 +332,7 @@ async def test_messages_of_the_protocol(
         response = await client.post(STREAMABLE_API, json=body, headers=HEADERS)
         assert response.status == HTTPStatus.BAD_REQUEST, body
 
-    for params in ({}, {"name": 5}, {"name": "icloud_list_calendars", "arguments": "x"}):
+    for params in ({}, {"name": 5}, {"name": "calendar_list", "arguments": "x"}):
         assert (await _rpc(client, "tools/call", params))["error"]["code"] == -32602
 
 
@@ -345,7 +346,7 @@ async def test_a_tool_that_fails_or_hangs_is_an_answer(
         await asyncio.sleep(5)
 
     with patch(tool, side_effect=hangs), patch("custom_components.friedafetch.mcp_http.TIMEOUT", 0.01):
-        is_error, result = await _call_tool(client, "icloud_list_calendars", {})
+        is_error, result = await _call_tool(client, "calendar_list", {})
     assert is_error and result["code"] == "timeout"
 
     with patch("custom_components.friedafetch.mcp_http.build_tools") as build:
@@ -403,16 +404,16 @@ async def test_two_accounts_merge_tools(hass: HomeAssistant, mock_discover: Asyn
     tools = {tool["name"]: tool for tool in data["result"]["tools"]}
     assert len(tools) == 58
     suffix = "_other"  # derived from other@icloud.com
-    assert "icloud_list_calendars" in tools
-    assert f"icloud_list_calendars{suffix}" in tools
-    assert "other@icloud.com" in tools[f"icloud_list_calendars{suffix}"]["description"]
+    assert "calendar_list" in tools
+    assert f"calendar_list{suffix}" in tools
+    assert "other@icloud.com" in tools[f"calendar_list{suffix}"]["description"]
 
     # the suffixed tool is dispatched to the second account's clients
     with (
         patch.object(first.runtime_data.carddav, "async_search", AsyncMock(return_value=[])) as search_first,
         patch.object(second.runtime_data.carddav, "async_search", AsyncMock(return_value=[])) as search_second,
     ):
-        is_error, _ = await _call_tool(client, f"icloud_search_contacts{suffix}", {"query": "x"})
+        is_error, _ = await _call_tool(client, f"contacts_search{suffix}", {"query": "x"})
     assert is_error is False
     search_first.assert_not_awaited()
     search_second.assert_awaited_once_with("x", limit=50)
@@ -429,6 +430,7 @@ async def test_readonly_profile_and_admin_only(
     hass: HomeAssistant, mock_discover: AsyncMock, hass_client, hass_admin_user
 ) -> None:
     entry = MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         unique_id=APPLE_ID,
         data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD},
@@ -448,7 +450,7 @@ async def test_readonly_profile_and_admin_only(
     assert resp.status == 200
     tools = (await resp.json())["result"]["tools"]
     names = {t["name"] for t in tools}
-    assert "icloud_list_events" in names and "icloud_search_mail" in names
+    assert "calendar_list_events" in names and "mail_search" in names
     assert not any(
         n.startswith(
             (
@@ -471,7 +473,7 @@ async def test_readonly_profile_and_admin_only(
             "jsonrpc": "2.0",
             "id": 2,
             "method": "tools/call",
-            "params": {"name": "icloud_delete_contact", "arguments": {"uid": "x"}},
+            "params": {"name": "contacts_delete", "arguments": {"uid": "x"}},
         },
         headers={"Accept": "application/json", "Content-Type": "application/json"},
     )

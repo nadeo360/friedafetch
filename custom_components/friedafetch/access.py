@@ -45,7 +45,7 @@ def tool_scope(tool: Any) -> str:
     if getattr(tool, "deletes", False) or (ann is not None and getattr(ann, "destructive", False)):
         return "delete"
     name = str(getattr(tool, "name", ""))
-    if "send_mail" in name or "unsubscribe" in name:  # an unsubscription may send a mail
+    if "send_mail" in name or "mail_send" in name or "unsubscribe" in name:  # an unsubscription may send a mail
         return "send"
     if "event" in name or "calendar" in name:
         return "calendar"

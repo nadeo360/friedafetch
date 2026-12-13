@@ -16,7 +16,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class ListNotes(ICloudTool):
-    name = "icloud_list_notes"
+    name = "notes_list"
     feature = "notes"
     description = "List or search notes stored in the account's IMAP Notes folder (newest first)."
     parameters = vol.Schema({vol.Optional("query"): str, vol.Optional("limit"): int})
@@ -29,7 +29,7 @@ class ListNotes(ICloudTool):
 
 
 class GetNote(ICloudTool):
-    name = "icloud_get_note"
+    name = "notes_get"
     feature = "notes"
     description = "Read a note (title and text) by uid."
     parameters = vol.Schema({vol.Required("uid"): int})
@@ -39,7 +39,7 @@ class GetNote(ICloudTool):
 
 
 class CreateNote(ICloudTool):
-    name = "icloud_create_note"
+    name = "notes_create"
     feature = "notes"
     writes = True
     description = "Create a new note with a title and plain-text body."
@@ -50,7 +50,7 @@ class CreateNote(ICloudTool):
 
 
 class UpdateNote(ICloudTool):
-    name = "icloud_update_note"
+    name = "notes_update"
     feature = "notes"
     writes = True
     description = "Replace title and/or body of a note. The note gets a new uid afterwards."
@@ -63,7 +63,7 @@ class UpdateNote(ICloudTool):
 
 
 class DeleteNote(ICloudTool):
-    name = "icloud_delete_note"
+    name = "notes_delete"
     feature = "notes"
     writes = True
     deletes = True

@@ -17,6 +17,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
 from .live import async_notify
+from .tool_names import current_name
 
 STORAGE_VERSION = 1
 STORAGE_KEY = f"{DOMAIN}.usage"
@@ -48,6 +49,15 @@ class UsageStats:
             return
         data = await self._store.async_load() or {}
         self._data = {"accounts": dict(data.get("accounts") or {}), "clients": dict(data.get("clients") or {})}
+        for acc in self._data["accounts"].values():  # counts from before 3.0 under the tools' new names
+            if isinstance(acc, dict) and isinstance(acc.get("tools"), dict):
+                merged: dict[str, int] = {}
+                for name, count in acc["tools"].items():
+                    key = current_name(str(name))
+                    merged[key] = merged.get(key, 0) + int(count or 0)
+                acc["tools"] = merged
+            if isinstance(acc, dict) and isinstance(acc.get("last"), dict) and isinstance(acc["last"].get("tool"), str):
+                acc["last"]["tool"] = current_name(acc["last"]["tool"])
         self._loaded = True
 
     def _save(self) -> None:

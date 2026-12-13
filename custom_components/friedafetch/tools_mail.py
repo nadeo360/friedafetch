@@ -30,7 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class ListMailboxes(ICloudTool):
-    name = "icloud_list_mailboxes"
+    name = "mail_list_mailboxes"
     feature = "mail"
     description = "List the mailboxes (folders) of the iCloud mail account."
     parameters = vol.Schema({})
@@ -41,7 +41,7 @@ class ListMailboxes(ICloudTool):
 
 
 class SearchMail(ICloudTool):
-    name = "icloud_search_mail"
+    name = "mail_search"
     feature = "mail"
     description = (
         "Search or list e-mails in a mailbox (newest first) and return header summaries. "
@@ -83,7 +83,7 @@ class SearchMail(ICloudTool):
 
 
 class GetMail(ICloudTool):
-    name = "icloud_get_mail"
+    name = "mail_get"
     feature = "mail"
     description = "Read one e-mail (headers, text body, attachment list) by mailbox and uid."
     parameters = vol.Schema(
@@ -107,7 +107,7 @@ class GetMail(ICloudTool):
 
 
 class SendMail(ICloudTool):
-    name = "icloud_send_mail"
+    name = "mail_send"
     feature = "mail"
     writes = True
     sends_mail = True
@@ -135,7 +135,8 @@ class SendMail(ICloudTool):
         guard = self.clients.guard
         guard.check_quota(QUOTA_MAIL_SEND)
         known: set[str] | None = None
-        if guard.requires_contacts:
+        # without contacts at the provider nobody is known: the policy then leaves only the allowlist
+        if guard.requires_contacts and "contacts" in self.clients.features:
             known = {
                 e["value"]
                 for c in await self.clients.carddav.async_search(None, limit=100000)
@@ -181,7 +182,7 @@ def _uids(args: dict[str, Any]) -> list[int]:
 
 
 class MarkMail(ICloudTool):
-    name = "icloud_mark_mail"
+    name = "mail_mark"
     feature = "mail"
     writes = True
     description = (
@@ -202,7 +203,7 @@ class MarkMail(ICloudTool):
 
 
 class MoveMail(ICloudTool):
-    name = "icloud_move_mail"
+    name = "mail_move"
     feature = "mail"
     writes = True
     description = (
@@ -222,7 +223,7 @@ class MoveMail(ICloudTool):
 
 
 class DeleteMail(ICloudTool):
-    name = "icloud_delete_mail"
+    name = "mail_delete"
     feature = "mail"
     writes = True
     deletes = True
@@ -245,7 +246,7 @@ class DeleteMail(ICloudTool):
 
 
 class MailboxStats(ICloudTool):
-    name = "icloud_mailbox_stats"
+    name = "mail_stats"
     feature = "mail"
     description = (
         "Analyse a mailbox: messages, unread and newsletter share, top senders and domains (with the inbox rule "
@@ -281,7 +282,7 @@ class MailboxStats(ICloudTool):
 
 
 class Unsubscribe(ICloudTool):
-    name = "icloud_unsubscribe"
+    name = "mail_unsubscribe"
     feature = "mail"
     writes = True
     description = (
@@ -347,7 +348,7 @@ class Unsubscribe(ICloudTool):
 
 
 class SaveAttachments(ICloudTool):
-    name = "icloud_save_attachments"
+    name = "mail_save_attachments"
     feature = "mail"
     writes = True
     description = (

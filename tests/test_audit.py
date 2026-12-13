@@ -23,6 +23,7 @@ async def test_tool_calls_are_audited_and_guarded(
     hass: HomeAssistant, mock_discover: AsyncMock, hass_ws_client
 ) -> None:
     entry = MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         unique_id=APPLE_ID,
         data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD},
@@ -42,15 +43,15 @@ async def test_tool_calls_are_audited_and_guarded(
         new_callable=AsyncMock,
         return_value={"uids": [1, 2], "count": 2, "action": "moved_to_trash"},
     ) as delete:
-        ok = await api.async_call_tool(llm.ToolInput(tool_name="icloud_delete_mail", tool_args={"uids": [1, 2]}))
+        ok = await api.async_call_tool(llm.ToolInput(tool_name="mail_delete", tool_args={"uids": [1, 2]}))
         assert ok.error is False
         # quota: 3 per hour, 2 used -> 2 more are blocked, 1 more is fine
-        blocked = await api.async_call_tool(llm.ToolInput(tool_name="icloud_delete_mail", tool_args={"uids": [3, 4]}))
+        blocked = await api.async_call_tool(llm.ToolInput(tool_name="mail_delete", tool_args={"uids": [3, 4]}))
         assert blocked.error is True and blocked.data["code"] == "blocked"
         assert "limit" in blocked.data["error"].lower()
         # protected mailbox
         protected = await api.async_call_tool(
-            llm.ToolInput(tool_name="icloud_delete_mail", tool_args={"uid": 9, "mailbox": "Steuer"})
+            llm.ToolInput(tool_name="mail_delete", tool_args={"uid": 9, "mailbox": "Steuer"})
         )
         assert protected.error is True and protected.data["code"] == "blocked"
         assert delete.await_count == 1
@@ -60,11 +61,11 @@ async def test_tool_calls_are_audited_and_guarded(
         new_callable=AsyncMock,
         return_value=[],
     ):
-        await api.async_call_tool(llm.ToolInput(tool_name="icloud_search_contacts", tool_args={"query": "x"}))
+        await api.async_call_tool(llm.ToolInput(tool_name="contacts_search", tool_args={"query": "x"}))
     await hass.async_block_till_done()
 
     assert [e.data["result"] for e in events] == ["ok", "blocked", "blocked"]
-    assert events[0].data["tool"] == "icloud_delete_mail"
+    assert events[0].data["tool"] == "mail_delete"
     assert events[0].data["client"] == "test-client"
     assert events[0].data["details"]["count"] == 2
     assert events[0].data["params"]["uids"] == [1, 2]
@@ -89,6 +90,7 @@ async def test_tool_calls_are_audited_and_guarded(
 
 async def test_send_mail_policy_and_body_not_logged(hass: HomeAssistant, mock_discover: AsyncMock) -> None:
     entry = MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         unique_id=APPLE_ID,
         data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD},
@@ -107,13 +109,13 @@ async def test_send_mail_policy_and_body_not_logged(hass: HomeAssistant, mock_di
     ) as send:
         blocked = await api.async_call_tool(
             llm.ToolInput(
-                tool_name="icloud_send_mail", tool_args={"to": ["x@evil.test"], "subject": "Hi", "body": "secret body"}
+                tool_name="mail_send", tool_args={"to": ["x@evil.test"], "subject": "Hi", "body": "secret body"}
             )
         )
         assert blocked.error is True and blocked.data["code"] == "blocked"
         ok = await api.async_call_tool(
             llm.ToolInput(
-                tool_name="icloud_send_mail",
+                tool_name="mail_send",
                 tool_args={"to": ["a@example.org"], "subject": "Hi", "body": "secret body"},
             )
         )

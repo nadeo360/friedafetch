@@ -19,6 +19,7 @@ async def test_panel_answers_keep_their_shape(
     hass: HomeAssistant, mock_discover: AsyncMock, hass_ws_client, hass_client
 ) -> None:
     entry = MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         unique_id=APPLE_ID,
         data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD},
@@ -30,7 +31,7 @@ async def test_panel_answers_keep_their_shape(
     clients = entry.runtime_data
     # some activity: an approval waiting, change-log entries (one with mails, one failed), usage
     await clients.approvals.async_request(
-        tool_name="icloud_send_mail",
+        tool_name="mail_send",
         action="send",
         reason="approval",
         summary="„Angebot“ → bob@example.com",
@@ -40,7 +41,7 @@ async def test_panel_answers_keep_their_shape(
         user_id=None,
     )
     await clients.audit.async_record(
-        tool="icloud_run_rules",
+        tool="mail_run_rules",
         action="rules",
         params={"scope": "new"},
         result="ok",
@@ -48,11 +49,11 @@ async def test_panel_answers_keep_their_shape(
         details={"checked": 1, "matched": 1, "trigger": "push", "mails": [{"message_id": "<1@x>", "subject": "Hi"}]},
     )
     await clients.audit.async_record(
-        tool="icloud_create_event", action="write", params={"summary": "x"}, result="error", error="not found"
+        tool="calendar_create_event", action="write", params={"summary": "x"}, result="error", error="not found"
     )
     usage = await async_get_usage(hass)
-    await usage.async_record(entry.entry_id, "icloud_search_mail", write=False, ok=True, source="friedafetch")
-    await usage.async_record(entry.entry_id, "icloud_send_mail", write=True, ok=False, source="mcp_server")
+    await usage.async_record(entry.entry_id, "mail_search", write=False, ok=True, source="friedafetch")
+    await usage.async_record(entry.entry_id, "mail_send", write=True, ok=False, source="mcp_server")
 
     # a client used the endpoint: its token is in the rights list
     http = await hass_client()

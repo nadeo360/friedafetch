@@ -6,8 +6,9 @@ DOMAIN = "friedafetch"
 
 # LLM API id under which the tools are exposed (selectable in the MCP Server integration)
 LLM_API_ID = "friedafetch"
-LLM_API_NAME = "Frieda – iCloud (Calendar, Contacts, Mail, Notes)"
+LLM_API_NAME = "Frieda (Mail, Calendar, Contacts, Notes)"
 
+# the login and password of every provider (historic names from the time Frieda only knew iCloud)
 CONF_APPLE_ID = "apple_id"
 CONF_APP_PASSWORD = "app_password"  # noqa: S105 - option key, not a secret  # nosec B105
 CONF_FROM_ADDRESS = "from_address"
@@ -22,6 +23,8 @@ CONF_READ_ONLY = "read_only"
 CONF_ALLOW_SEND_MAIL = "allow_send_mail"
 CONF_ALLOW_DELETE = "allow_delete"
 CONF_MAX_RESULTS = "max_results"
+CONF_EXPOSE = "expose_to_assistants"  # off: the account serves Frieda Postfach and the panel, no assistant sees it
+CONF_LEGACY_TOOL_NAMES = "legacy_tool_names"  # the tools keep their names from before 3.0 (icloud_…)
 
 DEFAULT_ENABLE_CALENDAR = True
 DEFAULT_ENABLE_CONTACTS = True
@@ -31,9 +34,11 @@ DEFAULT_READ_ONLY = False
 DEFAULT_ALLOW_SEND_MAIL = True
 DEFAULT_ALLOW_DELETE = True
 DEFAULT_MAX_RESULTS = 50
+DEFAULT_EXPOSE = True
+DEFAULT_LEGACY_TOOL_NAMES = False  # accounts from before 3.0 get True by the migration
 MAX_RESULTS_LIMIT = 200
 
-# iCloud endpoints
+# iCloud endpoints (other providers: providers.py)
 CALDAV_URL = "https://caldav.icloud.com/"
 CARDDAV_URL = "https://contacts.icloud.com/"
 IMAP_HOST = "imap.mail.me.com"

@@ -18,22 +18,22 @@ from .test_mcp_http import _call_tool, _entry, _rpc, _setup
 
 async def test_usage_stats_counts_and_windows(hass: HomeAssistant) -> None:
     stats = UsageStats(hass)
-    await stats.async_record("e1", "icloud_search_mail", write=False, ok=True, source="friedafetch")
-    await stats.async_record("e1", "icloud_search_mail", write=False, ok=False, source="friedafetch")
-    await stats.async_record("e1", "icloud_move_mail", write=True, ok=True, source="openai_conversation")
+    await stats.async_record("e1", "mail_search", write=False, ok=True, source="friedafetch")
+    await stats.async_record("e1", "mail_search", write=False, ok=False, source="friedafetch")
+    await stats.async_record("e1", "mail_move", write=True, ok=True, source="openai_conversation")
     summary = stats.summary("e1")
     assert summary["today"] == {"read": 2, "write": 1, "error": 1}
     assert summary["week"] == summary["month"] == summary["total"] == summary["today"]
-    assert summary["tools"][0] == {"tool": "icloud_search_mail", "count": 2}
+    assert summary["tools"][0] == {"tool": "mail_search", "count": 2}
     assert summary["sources"] == {"friedafetch": 2, "openai_conversation": 1}
-    assert summary["last"]["tool"] == "icloud_move_mail" and summary["last"]["ok"] is True
+    assert summary["last"]["tool"] == "mail_move" and summary["last"]["ok"] is True
     assert len(summary["series"]) == 14 and summary["series"][-1]["read"] == 2
     assert stats.summary("other")["total"] == {"read": 0, "write": 0, "error": 0}
 
     # old days are dropped, totals stay
     old = (dt_util.now().date() - timedelta(days=DAYS_KEPT + 3)).isoformat()
     stats._data["accounts"]["e1"]["days"][old] = {"read": 5, "write": 0, "error": 0}
-    await stats.async_record("e1", "icloud_get_mail", write=False, ok=True, source=None)
+    await stats.async_record("e1", "mail_get", write=False, ok=True, source=None)
     assert old not in stats._data["accounts"]["e1"]["days"]
     assert stats.summary("e1")["sources"]["unknown"] == 1
 
@@ -67,13 +67,13 @@ async def test_tool_calls_are_counted_and_overview(
         new_callable=AsyncMock,
         return_value=[],
     ):
-        assert (await _call_tool(client, "icloud_search_contacts", {"query": "max"}))[0] is False
+        assert (await _call_tool(client, "contacts_search", {"query": "max"}))[0] is False
     with patch(
         "custom_components.friedafetch.carddav_client.ICloudCardDav.async_get",
         new_callable=AsyncMock,
         side_effect=ContactNotFound("nope"),
     ):
-        assert (await _call_tool(client, "icloud_get_contact", {"uid": "x"}))[0] is True
+        assert (await _call_tool(client, "contacts_get", {"uid": "x"}))[0] is True
 
     ws = await hass_ws_client(hass)
     await ws.send_json({"id": 1, "type": "friedafetch/overview"})
@@ -108,7 +108,9 @@ async def test_tool_calls_are_counted_and_overview(
 
 async def test_overview_sees_ha_mcp_server(hass: HomeAssistant, mock_discover: AsyncMock, hass_ws_client) -> None:
     await _setup(hass, _entry())
-    MockConfigEntry(domain="mcp_server", data={"llm_hass_api": ["assist", "friedafetch"]}).add_to_hass(hass)
+    MockConfigEntry(minor_version=2, domain="mcp_server", data={"llm_hass_api": ["assist", "friedafetch"]}).add_to_hass(
+        hass
+    )
     ws = await hass_ws_client(hass)
     await ws.send_json({"id": 1, "type": "friedafetch/overview"})
     assert (await ws.receive_json())["result"]["ha_mcp_server"] == {"installed": True, "selected": True}

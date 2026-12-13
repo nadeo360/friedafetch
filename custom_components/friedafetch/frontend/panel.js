@@ -4,42 +4,42 @@ const ICON_URL = new URL("icon.svg", import.meta.url).href;
 
 // Tool name -> [area, label (de), label (en), done (de), done (en)]
 const TOOLS = {
-  icloud_list_calendars: ["calendar", "Kalender auflisten", "List calendars"],
-  icloud_list_events: ["calendar", "Termine abrufen", "List events"],
-  icloud_get_event: ["calendar", "Termin lesen", "Read event"],
-  icloud_create_event: ["calendar", "Termin anlegen", "Create event", "Termin angelegt", "Event created"],
-  icloud_update_event: ["calendar", "Termin ändern", "Update event", "Termin geändert", "Event updated"],
-  icloud_delete_event: ["calendar", "Termin löschen", "Delete event", "Termin gelöscht", "Event deleted"],
-  icloud_find_free_time: ["calendar", "Freie Zeiten suchen", "Find free time"],
-  icloud_search_contacts: ["contacts", "Kontakte suchen", "Search contacts"],
-  icloud_get_contact: ["contacts", "Kontakt lesen", "Read contact"],
-  icloud_create_contact: ["contacts", "Kontakt anlegen", "Create contact", "Kontakt angelegt", "Contact created"],
-  icloud_update_contact: ["contacts", "Kontakt ändern", "Update contact", "Kontakt geändert", "Contact updated"],
-  icloud_delete_contact: ["contacts", "Kontakt löschen", "Delete contact", "Kontakt gelöscht", "Contact deleted"],
-  icloud_upcoming_birthdays: ["contacts", "Geburtstage abrufen", "Upcoming birthdays"],
-  icloud_find_duplicate_contacts: ["contacts", "Doppelte Kontakte finden", "Find duplicate contacts"],
-  icloud_list_mailboxes: ["mail", "Postfächer auflisten", "List mailboxes"],
-  icloud_search_mail: ["mail", "Mails suchen", "Search mail"],
-  icloud_get_mail: ["mail", "Mail lesen", "Read mail"],
-  icloud_send_mail: ["mail", "Mail senden", "Send mail", "Mail gesendet", "Mail sent"],
-  icloud_mark_mail: ["mail", "Mails markieren", "Flag mail", "Mails markiert", "Mail flagged"],
-  icloud_move_mail: ["mail", "Mails verschieben", "Move mail", "Mails verschoben", "Mail moved"],
-  icloud_delete_mail: ["mail", "Mails löschen", "Delete mail", "Mails gelöscht", "Mail deleted"],
-  icloud_mailbox_stats: ["mail", "Postfach analysieren", "Analyse mailbox"],
-  icloud_unsubscribe: ["mail", "Newsletter abbestellen", "Unsubscribe", "Newsletter abbestellt", "Unsubscribed"],
-  icloud_save_attachments: ["mail", "Anhänge speichern", "Save attachments", "Anhänge gespeichert", "Attachments saved"],
-  icloud_list_notes: ["notes", "Notizen auflisten", "List notes"],
-  icloud_get_note: ["notes", "Notiz lesen", "Read note"],
-  icloud_create_note: ["notes", "Notiz anlegen", "Create note", "Notiz angelegt", "Note created"],
-  icloud_update_note: ["notes", "Notiz ändern", "Update note", "Notiz geändert", "Note updated"],
-  icloud_delete_note: ["notes", "Notiz löschen", "Delete note", "Notiz gelöscht", "Note deleted"],
-  icloud_approval_status: ["approvals", "Freigabestatus abfragen", "Approval status"],
-  icloud_list_rules: ["rules", "Regeln auflisten", "List rules"],
-  icloud_create_rule: ["rules", "Regel anlegen", "Create rule", "Regel angelegt", "Rule created"],
-  icloud_update_rule: ["rules", "Regel ändern", "Update rule", "Regel geändert", "Rule updated"],
-  icloud_delete_rule: ["rules", "Regel löschen", "Delete rule", "Regel gelöscht", "Rule deleted"],
-  icloud_run_rules: ["rules", "Regeln anwenden", "Run rules", "Regeln angewendet", "Rules applied"],
-  icloud_daily_overview: ["rules", "Tagesüberblick", "Daily overview"],
+  calendar_list: ["calendar", "Kalender auflisten", "List calendars"],
+  calendar_list_events: ["calendar", "Termine abrufen", "List events"],
+  calendar_get_event: ["calendar", "Termin lesen", "Read event"],
+  calendar_create_event: ["calendar", "Termin anlegen", "Create event", "Termin angelegt", "Event created"],
+  calendar_update_event: ["calendar", "Termin ändern", "Update event", "Termin geändert", "Event updated"],
+  calendar_delete_event: ["calendar", "Termin löschen", "Delete event", "Termin gelöscht", "Event deleted"],
+  calendar_find_free_time: ["calendar", "Freie Zeiten suchen", "Find free time"],
+  contacts_search: ["contacts", "Kontakte suchen", "Search contacts"],
+  contacts_get: ["contacts", "Kontakt lesen", "Read contact"],
+  contacts_create: ["contacts", "Kontakt anlegen", "Create contact", "Kontakt angelegt", "Contact created"],
+  contacts_update: ["contacts", "Kontakt ändern", "Update contact", "Kontakt geändert", "Contact updated"],
+  contacts_delete: ["contacts", "Kontakt löschen", "Delete contact", "Kontakt gelöscht", "Contact deleted"],
+  contacts_upcoming_birthdays: ["contacts", "Geburtstage abrufen", "Upcoming birthdays"],
+  contacts_find_duplicates: ["contacts", "Doppelte Kontakte finden", "Find duplicate contacts"],
+  mail_list_mailboxes: ["mail", "Postfächer auflisten", "List mailboxes"],
+  mail_search: ["mail", "Mails suchen", "Search mail"],
+  mail_get: ["mail", "Mail lesen", "Read mail"],
+  mail_send: ["mail", "Mail senden", "Send mail", "Mail gesendet", "Mail sent"],
+  mail_mark: ["mail", "Mails markieren", "Flag mail", "Mails markiert", "Mail flagged"],
+  mail_move: ["mail", "Mails verschieben", "Move mail", "Mails verschoben", "Mail moved"],
+  mail_delete: ["mail", "Mails löschen", "Delete mail", "Mails gelöscht", "Mail deleted"],
+  mail_stats: ["mail", "Postfach analysieren", "Analyse mailbox"],
+  mail_unsubscribe: ["mail", "Newsletter abbestellen", "Unsubscribe", "Newsletter abbestellt", "Unsubscribed"],
+  mail_save_attachments: ["mail", "Anhänge speichern", "Save attachments", "Anhänge gespeichert", "Attachments saved"],
+  notes_list: ["notes", "Notizen auflisten", "List notes"],
+  notes_get: ["notes", "Notiz lesen", "Read note"],
+  notes_create: ["notes", "Notiz anlegen", "Create note", "Notiz angelegt", "Note created"],
+  notes_update: ["notes", "Notiz ändern", "Update note", "Notiz geändert", "Note updated"],
+  notes_delete: ["notes", "Notiz löschen", "Delete note", "Notiz gelöscht", "Note deleted"],
+  frieda_approval_status: ["approvals", "Freigabestatus abfragen", "Approval status"],
+  mail_list_rules: ["rules", "Regeln auflisten", "List rules"],
+  mail_create_rule: ["rules", "Regel anlegen", "Create rule", "Regel angelegt", "Rule created"],
+  mail_update_rule: ["rules", "Regel ändern", "Update rule", "Regel geändert", "Rule updated"],
+  mail_delete_rule: ["rules", "Regel löschen", "Delete rule", "Regel gelöscht", "Rule deleted"],
+  mail_run_rules: ["rules", "Regeln anwenden", "Run rules", "Regeln angewendet", "Rules applied"],
+  mail_daily_overview: ["rules", "Tagesüberblick", "Daily overview"],
   friedafetch_mail_ai_sort: ["rules", "KI-Sortierung", "AI sorting", "Mails von KI einsortiert", "Mails sorted by AI"],
 };
 
@@ -460,7 +460,7 @@ class FriedaPanel extends HTMLElement {
     try {
       const res = await this._ws({ type: "friedafetch/approvals/decide", entry_id: this._s.entryId, request_id: requestId, decision });
       const req = res?.request || {};
-      const sent = req.tool === "icloud_send_mail";
+      const sent = req.tool === "mail_send";
       const message = {
         executed: sent ? t.toastSent : t.toastDone,
         failed: fmt(t.toastFailed, req.error || ""),
@@ -746,7 +746,7 @@ class FriedaPanel extends HTMLElement {
     const t = this.t;
     const d = this._s.deciding;
     if (d && d.id === r.id) {
-      const sent = r.tool === "icloud_send_mail";
+      const sent = r.tool === "mail_send";
       const label = d.decision === "approve" ? (sent ? t.sending : t.executing) : r.reason === "delay" ? t.cancelling : t.denying;
       return `<span class="working" role="status"><span class="spinner" aria-hidden="true"></span>${esc(label)}</span>`;
     }
@@ -783,7 +783,7 @@ class FriedaPanel extends HTMLElement {
 
   // ------------------------------------------------------------- activity
   _isRuleEntry(e) {
-    return e.tool === "icloud_run_rules" && (String(e.client || "").startsWith("rules") || e.details?.trigger || e.params?.trigger);
+    return e.tool === "mail_run_rules" && (String(e.client || "").startsWith("rules") || e.details?.trigger || e.params?.trigger);
   }
 
   _who(e) {
@@ -809,7 +809,7 @@ class FriedaPanel extends HTMLElement {
     const chips = [];
     const quote = (v) => `„${v}“`;
     const n = d.count ?? (p.uids ? [].concat(p.uids).length : p.uid !== undefined && e.tool.includes("mail") ? 1 : null);
-    if (e.tool.includes("_mail") && n) chips.push(n === 1 ? t.oneMail : fmt(t.nMails, n));
+    if ((e.tool.startsWith("mail_") || e.tool.includes("_mail")) && n) chips.push(n === 1 ? t.oneMail : fmt(t.nMails, n));
     else if (d.count) chips.push(`${d.count}×`);
     if (p.subject) chips.push(quote(p.subject));
     if (p.to) chips.push(`→ ${[].concat(p.to).join(", ")}`);

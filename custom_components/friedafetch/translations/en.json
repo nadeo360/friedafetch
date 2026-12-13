@@ -2,32 +2,76 @@
   "config": {
     "step": {
       "user": {
+        "title": "Connect an account",
+        "description": "Which provider holds your mailbox? Frieda knows the servers of the common providers; for any other you enter the servers yourself.",
+        "data": {
+          "provider": "Provider"
+        }
+      },
+      "icloud": {
         "title": "Connect iCloud",
-        "description": "Sign in with your Apple ID and an app-specific password (create one at appleid.apple.com → Sign-In and Security → App-Specific Passwords). Two-factor authentication must be enabled on the Apple ID.",
+        "description": "Sign in with your Apple ID and an app-specific password (create one at account.apple.com → Sign-In and Security → App-Specific Passwords). Two-factor authentication must be on for the Apple ID.",
         "data": {
           "apple_id": "Apple ID (e-mail address)",
           "app_password": "App-specific password"
         },
         "data_description": {
           "apple_id": "Your iCloud login, e.g. name@icloud.com, name@me.com or name@mac.com.",
-          "app_password": "Format xxxx-xxxx-xxxx-xxxx. Never use your regular Apple ID password here."
+          "app_password": "Format xxxx-xxxx-xxxx-xxxx. Never use your normal Apple ID password."
+        }
+      },
+      "login": {
+        "title": "Connect {provider}",
+        "description": "Sign in with your e-mail address and a password just for Frieda. How to get it, and whether IMAP has to be switched on first: {help_url}\n\nWhere you can, use an app password instead of your account password: you can revoke it on its own at any time. Frieda talks to the provider only over encrypted connections.",
+        "data": {
+          "apple_id": "E-mail address",
+          "app_password": "Password for Frieda"
+        },
+        "data_description": {
+          "apple_id": "The address you sign in with at the provider.",
+          "app_password": "Gmail: app password (2-Step Verification must be on). Telekom: the e-mail password for mail programs, not the password of the Telekom login. GMX and WEB.DE: switch on IMAP in the settings; with two-factor protection, an app password."
+        }
+      },
+      "server": {
+        "title": "Connect your own server",
+        "description": "For a provider Frieda does not know. Frieda connects only over encrypted connections and checks the server's certificate; servers without encryption are not supported. You usually find the details in the provider's help under \"IMAP\" and \"SMTP\".",
+        "data": {
+          "apple_id": "E-mail address (login)",
+          "app_password": "Password",
+          "imap_host": "IMAP server",
+          "imap_port": "IMAP port",
+          "smtp_host": "SMTP server",
+          "smtp_port": "SMTP port",
+          "smtp_security": "SMTP encryption",
+          "caldav_url": "Calendar address (CalDAV, optional)",
+          "carddav_url": "Contacts address (CardDAV, optional)"
+        },
+        "data_description": {
+          "imap_host": "Just the name, e.g. imap.example.com. IMAP always uses TLS (usually port 993).",
+          "smtp_host": "Just the name, e.g. smtp.example.com.",
+          "smtp_security": "SSL/TLS (usually port 465) or STARTTLS (usually port 587). If STARTTLS fails, Frieda does not send.",
+          "caldav_url": "Leave empty if the provider has no calendars. https:// only.",
+          "carddav_url": "Leave empty if the provider has no contacts. https:// only."
         }
       },
       "reauth_confirm": {
-        "title": "Re-authenticate iCloud",
-        "description": "iCloud rejected the stored app-specific password for {apple_id}. Enter a new one.",
+        "title": "Enter the password again",
+        "description": "{provider} rejected the stored password for {apple_id}. Frieda stops trying so the provider does not lock the account. Please enter the password again.",
         "data": {
-          "app_password": "App-specific password"
+          "app_password": "Password for Frieda"
         }
       }
     },
     "error": {
-      "cannot_connect": "Could not reach iCloud. Check the internet connection and try again.",
-      "invalid_auth": "Apple rejected the credentials. Check the Apple ID and the app-specific password.",
+      "cannot_connect": "The server cannot be reached. Check the internet connection and the server details and try again.",
+      "invalid_auth": "The provider rejected the login. Check the address and password (many providers need IMAP switched on first).",
+      "dav_failed": "The calendar or contacts address does not answer as a CalDAV/CardDAV server. Check it or leave it empty.",
+      "invalid_host": "Enter just the server name, without https:// or a port.",
+      "https_only": "Only encrypted addresses (https://) are allowed.",
       "unknown": "Unexpected error, see the Home Assistant log."
     },
     "abort": {
-      "already_configured": "This Apple ID is already configured.",
+      "already_configured": "This account is already set up.",
       "reauth_successful": "Re-authentication was successful.",
       "reauth_failed": "Re-authentication could not be started."
     }
@@ -45,27 +89,31 @@
       },
       "tools": {
         "title": "Tools and account",
-        "description": "Choose which tool groups are exposed and which write actions are allowed.",
+        "description": "Choose which tools are available and which write actions are allowed. Calendar, contacts and notes only appear where the provider has them.",
         "data": {
           "enable_calendar": "Calendar tools",
           "enable_contacts": "Contact tools",
           "enable_mail": "E-mail tools",
-          "enable_notes": "Notes tools (IMAP notes folder)",
+          "enable_notes": "Note tools (iCloud folder \"Notes\")",
           "read_only": "Read-only mode",
           "allow_send_mail": "Allow sending e-mails",
           "allow_delete": "Allow deleting",
           "max_results": "Maximum results",
           "account_label": "Account label",
           "from_address": "Sender address",
-          "attachments_dir": "Attachment folder"
+          "attachments_dir": "Attachment folder",
+          "expose_to_assistants": "Visible to assistants",
+          "legacy_tool_names": "Keep the old tool names (icloud_…)"
         },
         "data_description": {
-          "account_label": "Short name such as private or work. With more than one iCloud account the tools of further accounts get this as suffix, e.g. icloud_list_events_work. Default: local part of the Apple ID.",
+          "account_label": "Short name like private or work. With more than one account the tools of further accounts get this suffix, e.g. calendar_list_events_work. Default: the part of the address before the @.",
           "read_only": "Hides all create, update, delete and send tools.",
           "allow_delete": "Events, contacts, e-mails and notes.",
           "max_results": "Default when a tool does not ask for a number.",
           "from_address": "For outgoing e-mails.",
-          "attachments_dir": "Empty = a folder of its own, `frieda_attachments` in the configuration folder, which the media browser does not show. If you pick a folder inside a media folder (such as /media/frieda), every Home Assistant user can open the attachments there in the media browser."
+          "attachments_dir": "Empty = a folder of its own, `frieda_attachments` in the configuration folder, which the media browser does not show. If you pick a folder inside a media folder (such as /media/frieda), every Home Assistant user can open the attachments there in the media browser.",
+          "expose_to_assistants": "Off: no assistant and no MCP client sees this account. Frieda Postfach and the panel keep working with it, e.g. for a work mailbox no AI should read.",
+          "legacy_tool_names": "Accounts from before Frieda 3.0 keep names like icloud_search_mail until you switch this off. Then the tools are called mail_search, calendar_list_events and so on; MCP clients ask for their permissions once more."
         }
       },
       "security": {
@@ -87,7 +135,7 @@
           "injection_lock_minutes": "Lock duration (minutes)"
         },
         "data_description": {
-          "send_policy": "“Any”: every address. “Contacts”: only addresses from the iCloud contacts or the allowlist. “Allowlist”: only the allowlist.",
+          "send_policy": "“Any”: every address. “Contacts”: only addresses from the account’s contacts or the allowlist (without contacts at the provider: only the allowlist). “Allowlist”: only the allowlist.",
           "send_allowlist": "Comma-separated, e.g. family@example.com, example.org",
           "endpoint_admin_only": "Applies to the whole endpoint /api/friedafetch as soon as one account demands it. For experiments use the read-only path /api/friedafetch/readonly.",
           "injection_lock": "After a suspicious message, sending and deleting need approval. When a tool returns content that looks like a prompt-injection attempt, the same client may not send, delete or create deleting rules for this time without approval (blocked if approvals are off).",
@@ -101,7 +149,7 @@
       },
       "approvals": {
         "title": "Approvals (human in the loop)",
-        "description": "Critical actions are not executed immediately but parked as an approval request: as a Home Assistant notification, optionally as a push with approve/deny buttons on your phone, and in the “Frieda” panel. After approval Home Assistant executes the action; the AI can query the outcome with icloud_approval_status.",
+        "description": "Critical actions are not executed immediately but parked as an approval request: as a Home Assistant notification, optionally as a push with approve/deny buttons on your phone, and in the “Frieda” panel. After approval Home Assistant executes the action; the AI can query the outcome with frieda_approval_status.",
         "data": {
           "approval_send": "Sending requires approval",
           "approval_delete": "Deleting requires approval",
@@ -127,6 +175,24 @@
         "any": "Any",
         "contacts": "Contacts or allowlist",
         "allowlist": "Allowlist only"
+      }
+    },
+    "provider": {
+      "options": {
+        "icloud": "iCloud",
+        "gmail": "Gmail",
+        "telekom": "Telekom (t-online.de, magenta.de)",
+        "gmx": "GMX",
+        "webde": "WEB.DE",
+        "posteo": "Posteo",
+        "mailbox_org": "mailbox.org",
+        "other": "Other provider (enter the servers)"
+      }
+    },
+    "smtp_security": {
+      "options": {
+        "ssl": "SSL/TLS",
+        "starttls": "STARTTLS"
       }
     }
   },

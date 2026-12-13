@@ -25,6 +25,7 @@ MAILTO_ONLY = parse_message(
 
 def _entry(**options) -> MockConfigEntry:
     return MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         title=APPLE_ID,
         unique_id=APPLE_ID,
@@ -52,10 +53,10 @@ async def test_calendar_and_contact_tools(hass: HomeAssistant, mock_discover: As
     with patch(
         "custom_components.friedafetch.caldav_client.ICloudCalDav.async_events", AsyncMock(return_value=[])
     ) as events:
-        result = await _call(api, "icloud_find_free_time", duration_minutes=45, weekdays_only=False)
+        result = await _call(api, "calendar_find_free_time", duration_minutes=45, weekdays_only=False)
     assert result.error is False, result.data
     assert result.data["count"] >= 1 and events.await_count == 1
-    bad = await _call(api, "icloud_find_free_time", duration_minutes=2)
+    bad = await _call(api, "calendar_find_free_time", duration_minutes=2)
     assert bad.error is True
 
     contacts = [
@@ -65,8 +66,8 @@ async def test_calendar_and_contact_tools(hass: HomeAssistant, mock_discover: As
     with patch(
         "custom_components.friedafetch.carddav_client.ICloudCardDav.async_search", AsyncMock(return_value=contacts)
     ):
-        birthdays = await _call(api, "icloud_upcoming_birthdays", days=366)
-        dupes = await _call(api, "icloud_find_duplicate_contacts")
+        birthdays = await _call(api, "contacts_upcoming_birthdays", days=366)
+        dupes = await _call(api, "contacts_find_duplicates")
     assert birthdays.data["count"] == 1 and birthdays.data["birthdays"][0]["name"] == "Anna"
     assert dupes.data["groups"] == 1
 
@@ -87,7 +88,7 @@ async def test_mailbox_stats_tool(hass: HomeAssistant, mock_discover: AsyncMock)
         patch("custom_components.friedafetch.mail.ICloudMail.async_search_uids", AsyncMock(return_value=[1, 2, 3, 4])),
         patch("custom_components.friedafetch.mail.ICloudMail.async_summaries", AsyncMock(return_value=summaries)),
     ):
-        result = await _call(api, "icloud_mailbox_stats", days=30)
+        result = await _call(api, "mail_stats", days=30)
     assert result.error is False, result.data
     assert result.data["messages"] == 4 and result.data["rule_suggestions"][0]["domain"] == "shop.example"
 
@@ -104,13 +105,13 @@ async def test_unsubscribe_tool(hass: HomeAssistant, mock_discover: AsyncMock) -
             AsyncMock(return_value={"method": "one_click", "status": 200, "host": "shop.example"}),
         ) as one_click,
     ):
-        result = await _call(api, "icloud_unsubscribe", uid=7)
+        result = await _call(api, "mail_unsubscribe", uid=7)
     assert result.error is False, result.data
     assert result.data["method"] == "one_click"
     one_click.assert_awaited_once()
     assert one_click.await_args.args[0] == "https://shop.example/u/1"
     audit = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.audit
-    assert audit.entries()[0]["tool"] == "icloud_unsubscribe"
+    assert audit.entries()[0]["tool"] == "mail_unsubscribe"
 
 
 async def test_unsubscribe_mailto_respects_send_option(hass: HomeAssistant, mock_discover: AsyncMock) -> None:
@@ -119,7 +120,7 @@ async def test_unsubscribe_mailto_respects_send_option(hass: HomeAssistant, mock
         "custom_components.friedafetch.mail.ICloudMail.async_fetch_raw",
         AsyncMock(return_value=(MagicMock(), MAILTO_ONLY)),
     ):
-        result = await _call(api, "icloud_unsubscribe", uid=7)
+        result = await _call(api, "mail_unsubscribe", uid=7)
     assert result.error is True and "sending e-mails is disabled" in result.data["error"]
 
 
@@ -127,7 +128,7 @@ async def test_save_attachments_tool_needs_allowed_folder(
     hass: HomeAssistant, mock_discover: AsyncMock, tmp_path: Path
 ) -> None:
     api = await _api(hass, _entry(attachments_dir=str(tmp_path / "not-allowed")))
-    assert "icloud_save_attachments" not in {t.name for t in api.tools}
+    assert "mail_save_attachments" not in {t.name for t in api.tools}
 
 
 async def test_save_attachments_tool(hass: HomeAssistant, mock_discover: AsyncMock, tmp_path: Path) -> None:
@@ -143,7 +144,7 @@ async def test_save_attachments_tool(hass: HomeAssistant, mock_discover: AsyncMo
     with patch(
         "custom_components.friedafetch.mail.ICloudMail.async_fetch_raw", AsyncMock(return_value=(MagicMock(), msg))
     ):
-        result = await _call(api, "icloud_save_attachments", uid=3, folder="Belege")
+        result = await _call(api, "mail_save_attachments", uid=3, folder="Belege")
     assert result.error is False, result.data
     assert result.data["count"] == 1
     stored = tmp_path / "frieda" / result.data["files"][0]["path"]
@@ -208,7 +209,7 @@ async def test_extension_tools_and_rule_matcher(hass: HomeAssistant, mock_discov
         patch("custom_components.friedafetch.mail.ICloudMail.async_search_uids", AsyncMock(return_value=[1])),
         patch("custom_components.friedafetch.mail.ICloudMail.async_summaries", AsyncMock(return_value=summaries)),
     ):
-        stats = await _call(api, "icloud_mailbox_stats")
+        stats = await _call(api, "mail_stats")
     assert stats.data["top_senders"][0]["covered_by"] == "Abo"
 
 

@@ -11,6 +11,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import AUDIT_EVENT, AUDIT_MAX_ENTRIES, DOMAIN
 from .live import async_notify
+from .tool_names import current_name
 
 _LOGGER = logging.getLogger(__name__)
 STORAGE_VERSION = 1
@@ -54,6 +55,9 @@ class AuditLog:
             return
         data = await self._store.async_load() or {}
         self._entries = list(data.get("entries", []))[-self._max :]
+        for e in self._entries:  # entries from before 3.0 name the tools icloud_…
+            if isinstance(e, dict) and isinstance(e.get("tool"), str):
+                e["tool"] = current_name(e["tool"])
         self._seq = int(data.get("seq", len(self._entries)))
         self._loaded = True
 

@@ -150,6 +150,7 @@ def test_translations_cover_issues() -> None:
 
 async def test_setup_runs_check_once_without_issue(hass: HomeAssistant, mock_discover: AsyncMock) -> None:
     entry = MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         title=APPLE_ID,
         unique_id=APPLE_ID,
@@ -168,6 +169,7 @@ async def test_setup_runs_check_once_without_issue(hass: HomeAssistant, mock_dis
 
 async def test_setup_survives_failing_check(hass: HomeAssistant, mock_discover: AsyncMock) -> None:
     entry = MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         title=APPLE_ID,
         unique_id=APPLE_ID,

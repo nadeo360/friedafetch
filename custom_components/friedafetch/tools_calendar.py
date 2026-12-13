@@ -19,7 +19,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class ListCalendars(ICloudTool):
-    name = "icloud_list_calendars"
+    name = "calendar_list"
     feature = "calendar"
     description = "List the user's iCloud calendars with their ids. Use the id in the other calendar tools."
     parameters = vol.Schema({})
@@ -30,7 +30,7 @@ class ListCalendars(ICloudTool):
 
 
 class ListEvents(ICloudTool):
-    name = "icloud_list_events"
+    name = "calendar_list_events"
     feature = "calendar"
     description = (
         "List calendar events in a time range (recurring events are expanded). Default range: today until 7 days ahead. "
@@ -72,7 +72,7 @@ class ListEvents(ICloudTool):
 
 
 class GetEvent(ICloudTool):
-    name = "icloud_get_event"
+    name = "calendar_get_event"
     feature = "calendar"
     description = "Get the full details of one calendar event by calendar id and event uid."
     parameters = vol.Schema({vol.Required("calendar_id"): str, vol.Required("uid"): str})
@@ -82,7 +82,7 @@ class GetEvent(ICloudTool):
 
 
 class CreateEvent(ICloudTool):
-    name = "icloud_create_event"
+    name = "calendar_create_event"
     feature = "calendar"
     writes = True
     description = (
@@ -91,7 +91,7 @@ class CreateEvent(ICloudTool):
     )
     parameters = vol.Schema(
         {
-            vol.Required("calendar_id", description="Target calendar id (see icloud_list_calendars)"): str,
+            vol.Required("calendar_id", description="Target calendar id (see calendar_list)"): str,
             vol.Required("summary", description="Event title"): str,
             vol.Required("start", description="Start (ISO 8601 date or date-time)"): str,
             vol.Optional("end", description="End (ISO 8601). All-day: last day inclusive"): str,
@@ -121,7 +121,7 @@ class CreateEvent(ICloudTool):
 
 
 class UpdateEvent(ICloudTool):
-    name = "icloud_update_event"
+    name = "calendar_update_event"
     feature = "calendar"
     writes = True
     description = (
@@ -162,7 +162,7 @@ class UpdateEvent(ICloudTool):
 
 
 class DeleteEvent(ICloudTool):
-    name = "icloud_delete_event"
+    name = "calendar_delete_event"
     feature = "calendar"
     writes = True
     deletes = True

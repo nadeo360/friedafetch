@@ -30,7 +30,7 @@ AUDIT_1_1 = [
         "time": "2026-10-10T08:00:00+00:00",
         "entry_id": ENTRY_ID,
         "account": APPLE_ID,
-        "tool": "icloud_move_mail",
+        "tool": "mail_move",
         "action": "write",
         "params": {"uids": [5, 6], "target_mailbox": "Archive"},
         "result": "ok",
@@ -45,7 +45,7 @@ AUDIT_1_1 = [
         "time": "2026-10-10T09:00:00+00:00",
         "entry_id": ENTRY_ID,
         "account": APPLE_ID,
-        "tool": "icloud_delete_mail",
+        "tool": "mail_delete",
         "action": "delete",
         "params": {"uids": [1]},
         "result": "blocked",
@@ -62,11 +62,11 @@ USAGE_2_0_1 = {
             "since": "2026-10-01T00:00:00+00:00",
             "total": {"read": 10, "write": 2, "error": 1},
             "days": {"2026-10-10": {"read": 3, "write": 1, "error": 0}},
-            "tools": {"icloud_search_mail": 8, "icloud_move_mail": 4},
+            "tools": {"mail_search": 8, "mail_move": 4},
             "sources": {"friedafetch": 9, "mcp_server": 3},
             "last": {
                 "time": "2026-10-10T09:00:00+00:00",
-                "tool": "icloud_move_mail",
+                "tool": "mail_move",
                 "source": "friedafetch",
                 "ok": True,
             },
@@ -76,7 +76,7 @@ USAGE_2_0_1 = {
 }
 PENDING_2_0_5 = {
     "id": "ab12cd34",
-    "tool": "icloud_send_mail",
+    "tool": "mail_send",
     "action": "send",
     "reason": "approval",
     "summary": "„Angebot“ → bob@example.com",
@@ -131,7 +131,7 @@ async def test_update_keeps_change_log_usage_and_approvals(
     assert problems == []
     # the old entries are there, the approval that a restart interrupted is closed and logged
     tools = [e["tool"] for e in answers["friedafetch/audit/list"]["entries"]]
-    assert "icloud_move_mail" in tools and "icloud_delete_mail" in tools
+    assert "mail_move" in tools and "mail_delete" in tools
     request = answers["friedafetch/approvals/list"]["requests"][0]
     assert request["id"] == "ab12cd34" and request["status"] != "pending"
     assert answers["friedafetch/overview"]["usage"]["total"]["read"] == 10

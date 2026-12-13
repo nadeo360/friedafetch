@@ -2,8 +2,15 @@
   "config": {
     "step": {
       "user": {
+        "title": "Konto verbinden",
+        "description": "Bei welchem Anbieter liegt dein Postfach? Frieda kennt die Server der gängigen Anbieter; für alle anderen trägst du die Server selbst ein.",
+        "data": {
+          "provider": "Anbieter"
+        }
+      },
+      "icloud": {
         "title": "iCloud verbinden",
-        "description": "Melde dich mit deiner Apple-ID und einem anwendungsspezifischen Passwort an (erstellen unter appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Die Zwei-Faktor-Authentifizierung muss für die Apple-ID aktiv sein.",
+        "description": "Melde dich mit deiner Apple-ID und einem anwendungsspezifischen Passwort an (erstellen unter account.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Die Zwei-Faktor-Authentifizierung muss für die Apple-ID aktiv sein.",
         "data": {
           "apple_id": "Apple-ID (E-Mail-Adresse)",
           "app_password": "Anwendungsspezifisches Passwort"
@@ -13,21 +20,58 @@
           "app_password": "Format xxxx-xxxx-xxxx-xxxx. Niemals das normale Apple-ID-Passwort verwenden."
         }
       },
-      "reauth_confirm": {
-        "title": "iCloud erneut authentifizieren",
-        "description": "iCloud hat das gespeicherte anwendungsspezifische Passwort für {apple_id} abgelehnt. Bitte ein neues eingeben.",
+      "login": {
+        "title": "{provider} verbinden",
+        "description": "Melde dich mit deiner E-Mail-Adresse und einem Passwort nur für Frieda an. Wie du es bekommst und ob IMAP erst eingeschaltet werden muss: {help_url}\n\nWo es geht, nimm ein App-Passwort statt deines Kontopassworts: Es lässt sich jederzeit einzeln widerrufen. Frieda spricht mit dem Anbieter nur verschlüsselt.",
         "data": {
-          "app_password": "Anwendungsspezifisches Passwort"
+          "apple_id": "E-Mail-Adresse",
+          "app_password": "Passwort für Frieda"
+        },
+        "data_description": {
+          "apple_id": "Die Adresse, mit der du dich beim Anbieter anmeldest.",
+          "app_password": "Gmail: App-Passwort (Bestätigung in zwei Schritten muss aktiv sein). Telekom: das E-Mail-Passwort für Programme, nicht das Passwort des Telekom-Logins. GMX und WEB.DE: IMAP in den Einstellungen einschalten, mit Zwei-Faktor-Schutz ein App-Passwort."
+        }
+      },
+      "server": {
+        "title": "Eigenen Server verbinden",
+        "description": "Für einen Anbieter, den Frieda nicht kennt. Frieda verbindet sich nur verschlüsselt und prüft das Zertifikat des Servers; unverschlüsselte Server werden nicht unterstützt. Die Angaben stehen meist in der Hilfe des Anbieters unter „IMAP“ und „SMTP“.",
+        "data": {
+          "apple_id": "E-Mail-Adresse (Login)",
+          "app_password": "Passwort",
+          "imap_host": "IMAP-Server",
+          "imap_port": "IMAP-Port",
+          "smtp_host": "SMTP-Server",
+          "smtp_port": "SMTP-Port",
+          "smtp_security": "SMTP-Verschlüsselung",
+          "caldav_url": "Kalender-Adresse (CalDAV, optional)",
+          "carddav_url": "Kontakte-Adresse (CardDAV, optional)"
+        },
+        "data_description": {
+          "imap_host": "Nur der Name, z. B. imap.example.com. IMAP läuft immer mit TLS (meist Port 993).",
+          "smtp_host": "Nur der Name, z. B. smtp.example.com.",
+          "smtp_security": "SSL/TLS (meist Port 465) oder STARTTLS (meist Port 587). Klappt STARTTLS nicht, sendet Frieda nicht.",
+          "caldav_url": "Leer lassen, wenn der Anbieter keine Kalender anbietet. Nur https://.",
+          "carddav_url": "Leer lassen, wenn der Anbieter keine Kontakte anbietet. Nur https://."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Passwort erneut eingeben",
+        "description": "{provider} hat das gespeicherte Passwort für {apple_id} abgelehnt. Frieda versucht es nicht weiter, damit der Anbieter das Konto nicht sperrt. Bitte das Passwort neu eingeben.",
+        "data": {
+          "app_password": "Passwort für Frieda"
         }
       }
     },
     "error": {
-      "cannot_connect": "iCloud ist nicht erreichbar. Internetverbindung prüfen und erneut versuchen.",
-      "invalid_auth": "Apple hat die Zugangsdaten abgelehnt. Apple-ID und anwendungsspezifisches Passwort prüfen.",
+      "cannot_connect": "Der Server ist nicht erreichbar. Internetverbindung und Serverangaben prüfen und erneut versuchen.",
+      "invalid_auth": "Der Anbieter hat die Zugangsdaten abgelehnt. Adresse und Passwort prüfen (bei vielen Anbietern muss IMAP erst eingeschaltet werden).",
+      "dav_failed": "Die Kalender- oder Kontakte-Adresse antwortet nicht als CalDAV/CardDAV-Server. Adresse prüfen oder leer lassen.",
+      "invalid_host": "Bitte nur den Servernamen angeben, ohne https:// oder Port.",
+      "https_only": "Nur verschlüsselte Adressen (https://) sind erlaubt.",
       "unknown": "Unerwarteter Fehler, siehe Home-Assistant-Protokoll."
     },
     "abort": {
-      "already_configured": "Diese Apple-ID ist bereits eingerichtet.",
+      "already_configured": "Dieses Konto ist bereits eingerichtet.",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
       "reauth_failed": "Die erneute Authentifizierung konnte nicht gestartet werden."
     }
@@ -44,28 +88,32 @@
         }
       },
       "tools": {
-        "title": "Tools und Konto",
-        "description": "Lege fest, welche Tool-Gruppen bereitstehen und welche schreibenden Aktionen erlaubt sind.",
+        "title": "Werkzeuge und Konto",
+        "description": "Lege fest, welche Werkzeuge bereitstehen und welche schreibenden Aktionen erlaubt sind. Kalender, Kontakte und Notizen erscheinen nur, wenn der Anbieter sie hat.",
         "data": {
-          "enable_calendar": "Kalender-Tools",
-          "enable_contacts": "Kontakt-Tools",
-          "enable_mail": "E-Mail-Tools",
-          "enable_notes": "Notiz-Tools (IMAP-Ordner „Notes“)",
+          "enable_calendar": "Kalender-Werkzeuge",
+          "enable_contacts": "Kontakt-Werkzeuge",
+          "enable_mail": "E-Mail-Werkzeuge",
+          "enable_notes": "Notiz-Werkzeuge (iCloud-Ordner „Notes“)",
           "read_only": "Nur-Lesen-Modus",
           "allow_send_mail": "Senden von E-Mails erlauben",
           "allow_delete": "Löschen erlauben",
           "max_results": "Maximale Ergebnisse",
           "account_label": "Kontobezeichnung",
           "from_address": "Absenderadresse",
-          "attachments_dir": "Ordner für Anhänge"
+          "attachments_dir": "Ordner für Anhänge",
+          "expose_to_assistants": "Für Assistenten sichtbar",
+          "legacy_tool_names": "Alte Werkzeugnamen (icloud_…) beibehalten"
         },
         "data_description": {
-          "account_label": "Kurzname wie privat oder arbeit. Bei mehr als einem iCloud-Konto erhalten die Tools weiterer Konten dieses Suffix, z. B. icloud_list_events_arbeit. Standard: lokaler Teil der Apple-ID.",
+          "account_label": "Kurzname wie privat oder arbeit. Bei mehr als einem Konto erhalten die Werkzeuge weiterer Konten dieses Suffix, z. B. calendar_list_events_arbeit. Standard: der Teil der Adresse vor dem @.",
           "read_only": "Blendet alle Tools zum Erstellen, Ändern, Löschen und Senden aus.",
           "allow_delete": "Termine, Kontakte, E-Mails und Notizen.",
           "max_results": "Standardwert, wenn ein Tool keine Anzahl angibt.",
           "from_address": "Für ausgehende E-Mails.",
-          "attachments_dir": "Leer = ein eigener Ordner, `frieda_attachments` im Konfigurationsordner, den der Medienbrowser nicht zeigt. Wählst du einen Ordner in einem Medienordner (etwa /media/frieda), kann jeder Home-Assistant-Nutzer die Anhänge dort im Medienbrowser öffnen."
+          "attachments_dir": "Leer = ein eigener Ordner, `frieda_attachments` im Konfigurationsordner, den der Medienbrowser nicht zeigt. Wählst du einen Ordner in einem Medienordner (etwa /media/frieda), kann jeder Home-Assistant-Nutzer die Anhänge dort im Medienbrowser öffnen.",
+          "expose_to_assistants": "Aus: Kein Assistent und kein MCP-Client sieht dieses Konto. Frieda Postfach und das Panel arbeiten weiter damit, etwa für ein Arbeitspostfach, das keine KI lesen soll.",
+          "legacy_tool_names": "Konten von vor Frieda 3.0 behalten die Namen wie icloud_search_mail, bis du hier ausschaltest. Danach heißen die Werkzeuge mail_search, calendar_list_events usw.; MCP-Clients fragen ihre Berechtigungen dann einmal neu ab."
         }
       },
       "security": {
@@ -87,7 +135,7 @@
           "injection_lock_minutes": "Dauer der Sperre (Minuten)"
         },
         "data_description": {
-          "send_policy": "„Beliebig“: jede Adresse. „Kontakte“: nur Adressen aus den iCloud-Kontakten oder der Allowlist. „Allowlist“: nur die Allowlist.",
+          "send_policy": "„Beliebig“: jede Adresse. „Kontakte“: nur Adressen aus den Kontakten des Kontos oder der Allowlist (ohne Kontakte beim Anbieter: nur die Allowlist). „Allowlist“: nur die Allowlist.",
           "send_allowlist": "Kommagetrennt, z. B. familie@example.com, example.org",
           "endpoint_admin_only": "Gilt für den gesamten Endpunkt /api/friedafetch, sobald ein Konto es verlangt. Für Experimente eignet sich der Nur-Lese-Pfad /api/friedafetch/readonly.",
           "injection_lock": "Nach einer verdächtigen Mail sind Senden und Löschen nur mit Freigabe möglich. Liefert ein Tool Inhalte, die nach einem Prompt-Injection-Versuch aussehen, darf derselbe Client für diese Zeit nicht senden, löschen oder löschende Regeln anlegen, ohne dass du es freigibst (ohne aktivierte Freigaben wird es blockiert).",
@@ -101,7 +149,7 @@
       },
       "approvals": {
         "title": "Freigaben (Human-in-the-Loop)",
-        "description": "Kritische Aktionen werden nicht sofort ausgeführt, sondern als Freigabeanfrage geparkt: als Benachrichtigung in Home Assistant, optional als Push mit Freigeben/Ablehnen-Buttons auf dem Handy, und im Panel „Frieda“. Nach Freigabe führt Home Assistant die Aktion aus; die KI kann das Ergebnis mit icloud_approval_status abfragen.",
+        "description": "Kritische Aktionen werden nicht sofort ausgeführt, sondern als Freigabeanfrage geparkt: als Benachrichtigung in Home Assistant, optional als Push mit Freigeben/Ablehnen-Buttons auf dem Handy, und im Panel „Frieda“. Nach Freigabe führt Home Assistant die Aktion aus; die KI kann das Ergebnis mit frieda_approval_status abfragen.",
         "data": {
           "approval_send": "Senden erfordert Freigabe",
           "approval_delete": "Löschen erfordert Freigabe",
@@ -127,6 +175,24 @@
         "any": "Beliebig",
         "contacts": "Kontakte oder Allowlist",
         "allowlist": "Nur Allowlist"
+      }
+    },
+    "provider": {
+      "options": {
+        "icloud": "iCloud",
+        "gmail": "Gmail",
+        "telekom": "Telekom (t-online.de, magenta.de)",
+        "gmx": "GMX",
+        "webde": "WEB.DE",
+        "posteo": "Posteo",
+        "mailbox_org": "mailbox.org",
+        "other": "Anderer Anbieter (Server selbst eintragen)"
+      }
+    },
+    "smtp_security": {
+      "options": {
+        "ssl": "SSL/TLS",
+        "starttls": "STARTTLS"
       }
     }
   },

@@ -26,6 +26,7 @@ from .conftest import APP_PASSWORD, APPLE_ID
 
 def _entry(**options) -> MockConfigEntry:
     return MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         title=APPLE_ID,
         unique_id=APPLE_ID,
@@ -47,10 +48,10 @@ async def test_setup_registers_llm_api(hass: HomeAssistant, mock_discover: Async
 
     api = await llm.async_get_api(hass, LLM_API_ID, _context(hass))
     names = {t.name for t in api.tools}
-    assert "icloud_list_calendars" in names
-    assert "icloud_send_mail" in names
-    assert "icloud_delete_contact" in names
-    assert "icloud_create_note" in names
+    assert "calendar_list" in names
+    assert "mail_send" in names
+    assert "contacts_delete" in names
+    assert "notes_create" in names
     assert "iCloud" in api.api_prompt
     # with the default options nothing is disabled and nothing needs approval
     assert "Disabled by the administrator" not in api.api_prompt
@@ -74,18 +75,18 @@ async def test_options_restrict_tools(hass: HomeAssistant, mock_discover: AsyncM
     api = await llm.async_get_api(hass, LLM_API_ID, _context(hass))
     names = {t.name for t in api.tools}
     assert names == {
-        "icloud_list_calendars",
-        "icloud_list_events",
-        "icloud_get_event",
-        "icloud_search_contacts",
-        "icloud_get_contact",
-        "icloud_list_mailboxes",
-        "icloud_search_mail",
-        "icloud_get_mail",
-        "icloud_mailbox_stats",
-        "icloud_find_free_time",
-        "icloud_upcoming_birthdays",
-        "icloud_find_duplicate_contacts",
+        "calendar_list",
+        "calendar_list_events",
+        "calendar_get_event",
+        "contacts_search",
+        "contacts_get",
+        "mail_list_mailboxes",
+        "mail_search",
+        "mail_get",
+        "mail_stats",
+        "calendar_find_free_time",
+        "contacts_upcoming_birthdays",
+        "contacts_find_duplicates",
     }
     assert all(t.annotations.read_only for t in api.tools)
     # the prompt explains why the write tools and the notes tools are missing
@@ -102,10 +103,10 @@ async def test_no_send_no_delete(hass: HomeAssistant, mock_discover: AsyncMock) 
     await hass.async_block_till_done()
     api = await llm.async_get_api(hass, LLM_API_ID, _context(hass))
     names = {t.name for t in api.tools}
-    assert "icloud_send_mail" not in names
+    assert "mail_send" not in names
     # deleting data is blocked; deleting a rule (configuration) stays available
-    assert not any(n.startswith("icloud_delete_") and n != "icloud_delete_rule" for n in names)
-    assert "icloud_create_event" in names
+    assert not any(n.startswith("icloud_delete_") and n != "mail_delete_rule" for n in names)
+    assert "calendar_create_event" in names
     assert "sending e-mail (option 'Allow sending e-mails' is off)" in api.api_prompt
     assert "(option 'Allow deleting' is off)" in api.api_prompt
     assert "read-only mode" not in api.api_prompt
@@ -149,7 +150,7 @@ async def test_tool_call_and_error_mapping(hass: HomeAssistant, mock_discover: A
         return_value=[{"uid": "1", "full_name": "Max"}],
     ) as search:
         result = await api.async_call_tool(
-            llm.ToolInput(tool_name="icloud_search_contacts", tool_args={"query": "max", "limit": 5})
+            llm.ToolInput(tool_name="contacts_search", tool_args={"query": "max", "limit": 5})
         )
     search.assert_awaited_once_with("max", limit=5)
     assert result.error is False
@@ -162,12 +163,12 @@ async def test_tool_call_and_error_mapping(hass: HomeAssistant, mock_discover: A
         new_callable=AsyncMock,
         side_effect=ContactNotFound("Contact 'x' not found"),
     ):
-        result = await api.async_call_tool(llm.ToolInput(tool_name="icloud_get_contact", tool_args={"uid": "x"}))
+        result = await api.async_call_tool(llm.ToolInput(tool_name="contacts_get", tool_args={"uid": "x"}))
     assert result.error is True
     assert result.data["code"] == "not_found"
 
     # invalid date -> handled error, not an exception
-    result = await api.async_call_tool(llm.ToolInput(tool_name="icloud_list_events", tool_args={"start": "gestern"}))
+    result = await api.async_call_tool(llm.ToolInput(tool_name="calendar_list_events", tool_args={"start": "gestern"}))
     assert result.error is True
     assert "ISO 8601" in result.data["error"]
 

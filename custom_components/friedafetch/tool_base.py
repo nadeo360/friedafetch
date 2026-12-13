@@ -24,6 +24,7 @@ from .const import (
     CONF_APPROVAL_SEND,
     CONF_INJECTION_LOCK,
     CONF_INJECTION_LOCK_MINUTES,
+    CONF_LEGACY_TOOL_NAMES,
     CONF_MAX_RESULTS,
     CONF_SEND_DELAY,
     DEFAULT_APPROVAL_DELETE,
@@ -31,6 +32,7 @@ from .const import (
     DEFAULT_APPROVAL_SEND,
     DEFAULT_INJECTION_LOCK,
     DEFAULT_INJECTION_LOCK_MINUTES,
+    DEFAULT_LEGACY_TOOL_NAMES,
     DEFAULT_MAX_RESULTS,
     DEFAULT_SEND_DELAY,
     DOMAIN,
@@ -42,6 +44,7 @@ from .dav import DavAuthError, DavConflictError, DavError, DavNotFoundError
 from .guard import Guard, PolicyError
 from .mail import ICloudMail, MailAuthError, MailboxNotFound, MailError, MessageNotFound
 from .notes import ICloudNotes
+from .tool_names import current_name, served_name
 from .unsubscribe import UnsubscribeError
 from .util import clamp, parse_datetime
 
@@ -92,6 +95,10 @@ class ICloudClients:
         self.usage: Any | None = None  # usage.UsageStats, set up by the integration
         # factory for further connections of the same account (extensions use it for background work)
         self.mail_factory: Callable[[], ICloudMail] | None = None
+        # the provider of the account and what it offers (calendar, contacts and notes only where it has them)
+        self.provider = "icloud"
+        self.provider_name = "iCloud"
+        self.features: set[str] = {"mail", "calendar", "contacts", "notes"}
         # injection lock per caller (platform:user): until when, and which tool returned the suspicious content
         self._locks: dict[str, dict[str, Any]] = {}
         self.on_change: Callable[[], None] | None = None  # persists the locks (set up by the integration)
@@ -143,7 +150,7 @@ class ICloudClients:
             except (TypeError, ValueError, KeyError):
                 continue
             if until.tzinfo is not None and until > dt_util.utcnow():
-                self._locks[str(source)] = {"until": until, "tool": str(lock.get("tool") or "")}
+                self._locks[str(source)] = {"until": until, "tool": current_name(str(lock.get("tool") or ""))}
 
     def lock_status(self) -> list[dict[str, Any]]:
         """Active injection locks (for the panel)."""
@@ -205,6 +212,9 @@ class ICloudTool(llm.Tool):
 
     def __init__(self, clients: ICloudClients) -> None:
         self.clients = clients
+        # recorded under its name since 3.0 (key); offered under the old one while the account keeps the legacy names
+        self.key = type(self).name
+        self.name = served_name(self.key, bool(clients.options.get(CONF_LEGACY_TOOL_NAMES, DEFAULT_LEGACY_TOOL_NAMES)))
         if _READ_ONLY is not None:
             self.annotations = _DESTRUCTIVE if self.deletes else (_WRITE if self.writes else _READ_ONLY)
 
@@ -228,7 +238,7 @@ class ICloudTool(llm.Tool):
         try:
             await usage.async_record(
                 self.clients.entry_id,
-                self.name,
+                self.key,
                 write=self.writes,
                 ok=not failed,
                 source=getattr(llm_context, "platform", None),
@@ -268,7 +278,7 @@ class ICloudTool(llm.Tool):
         if reason is not None:
             context = getattr(llm_context, "context", None)
             parked = await self.clients.approvals.async_request(  # type: ignore[union-attr]
-                tool_name=self.name,
+                tool_name=self.key,
                 action="delete" if self.deletes else ("send" if self.sends_mail else "write"),
                 reason=reason,
                 summary=self.approval_summary(args),
@@ -286,7 +296,7 @@ class ICloudTool(llm.Tool):
                 context = getattr(llm_context, "context", None)
                 return _result(
                     await self.clients.approvals.async_schedule(
-                        tool_name=self.name,
+                        tool_name=self.key,
                         action="send",
                         summary=self.approval_summary(args),
                         params=args,
@@ -311,10 +321,10 @@ class ICloudTool(llm.Tool):
             await self._audit(args, "error", llm_context, error=str(err))
             return _result({"error": str(err), "code": "not_found"}, error=True)
         except (DavAuthError, MailAuthError) as err:
-            _LOGGER.warning("iCloud authentication failed: %s", err)
+            _LOGGER.warning("%s authentication failed: %s", self.clients.provider_name, err)
             return _result(
                 {
-                    "error": "iCloud authentication failed. Check the app-specific password in the integration settings.",
+                    "error": f"{self.clients.provider_name} refused the password. Enter it again in the integration settings.",
                     "code": "auth",
                 },
                 error=True,
@@ -340,7 +350,7 @@ class ICloudTool(llm.Tool):
             return _result({"error": str(err), "code": "failed"}, error=True)
         await self._audit(args, "ok", llm_context, details=self._audit_details(data))
         if self.clients.injection_lock_enabled and _has_suspicious(data):
-            self.clients.lock_source(source, self.name)
+            self.clients.lock_source(source, self.key)
             data = {
                 **data,
                 "injection_lock": "Sending and deleting are locked for a while because this content looks like a prompt-injection attempt.",
@@ -362,7 +372,7 @@ class ICloudTool(llm.Tool):
         context = getattr(llm_context, "context", None)
         try:
             await self.clients.audit.async_record(
-                tool=self.name,
+                tool=self.key,
                 action="delete" if self.deletes else ("send" if self.sends_mail else "write"),
                 params=args,
                 result=result,

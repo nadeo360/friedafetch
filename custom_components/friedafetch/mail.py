@@ -1,4 +1,4 @@
-"""iCloud Mail access via IMAP (aioimaplib) and SMTP (aiosmtplib)."""
+"""Mail access via IMAP (aioimaplib) and SMTP (aiosmtplib), for iCloud and other providers."""
 
 from __future__ import annotations
 
@@ -421,9 +421,11 @@ class ICloudMail:
         imap_port: int,
         smtp_host: str,
         smtp_port: int,
+        smtp_ssl: bool = False,
         timeout: int = 30,
         ssl_context: ssl.SSLContext | None = None,
         shared: dict[str, Any] | None = None,
+        provider: str = "icloud",
     ) -> None:
         self._username = username
         self._password = password
@@ -432,6 +434,8 @@ class ICloudMail:
         self._imap_port = imap_port
         self._smtp_host = smtp_host
         self._smtp_port = smtp_port
+        self._smtp_ssl = smtp_ssl  # TLS from the first byte (port 465); else STARTTLS, which must succeed
+        self.provider = provider
         self._timeout = timeout
         self._ssl_context = ssl_context
         self._client: aioimaplib.IMAP4_SSL | None = None
@@ -445,7 +449,21 @@ class ICloudMail:
         self._qresync_on = False  # ENABLE QRESYNC succeeded on the current connection
 
     # ---------------------------------------------------------- connection
+    @property
+    def auth_failed(self) -> bool:
+        """The server refused the password: no further login until the password is entered again."""
+        return bool(self._shared.get("auth_failed"))
+
+    def _refuse_login(self) -> None:
+        # providers such as Telekom, GMX and WEB.DE lock an account after a few failed logins: one refusal stops
+        # every connection of the account (they share this flag) until a reload with the new password
+        self._shared["auth_failed"] = True
+        if callable(cb := self._shared.get("on_auth_failed")):
+            cb()
+
     async def _connect(self) -> aioimaplib.IMAP4_SSL:
+        if self.auth_failed:
+            raise MailAuthError("The mail server refused the password; enter it again in the integration settings")
         client = aioimaplib.IMAP4_SSL(
             host=self._imap_host, port=self._imap_port, timeout=self._timeout, ssl_context=self._ssl_context
         )
@@ -455,7 +473,8 @@ class ICloudMail:
         except _CONNECTION_ERRORS as err:
             raise MailError(f"IMAP connection failed: {_reason(err)}") from err
         if response.result != "OK":
-            raise MailAuthError("IMAP login failed - check Apple ID and app-specific password")
+            self._refuse_login()
+            raise MailAuthError("IMAP login failed - check the login and the password for Frieda")
         await self._learn_capabilities(client)
         self._qresync_on = False
         if "QRESYNC" in self.capabilities:
@@ -1132,7 +1151,8 @@ class ICloudMail:
                 msg,
                 hostname=self._smtp_host,
                 port=self._smtp_port,
-                start_tls=True,
+                use_tls=self._smtp_ssl,
+                start_tls=not self._smtp_ssl,
                 username=self._username,
                 password=self._password,
                 recipients=recipients,
@@ -1140,6 +1160,7 @@ class ICloudMail:
                 tls_context=self._ssl_context,
             )
         except aiosmtplib.SMTPAuthenticationError as err:
+            self._refuse_login()
             raise MailAuthError(f"SMTP authentication failed: {err}") from err
         except (aiosmtplib.SMTPException, OSError, TimeoutError) as err:
             raise MailError(f"Sending failed: {err}") from err

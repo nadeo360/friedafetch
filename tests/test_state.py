@@ -36,6 +36,7 @@ MAIL = {"to": ["a@b.c"], "subject": "Hi", "body": "Text"}
 
 async def _setup(hass: HomeAssistant, **options) -> MockConfigEntry:
     entry = MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         unique_id=APPLE_ID,
         data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD},
@@ -72,9 +73,9 @@ async def test_quota_and_lock_survive_a_reload(hass: HomeAssistant, mock_discove
     entry = await _setup(hass, **{CONF_LIMIT_MAIL_SEND: 1})
     api = await llm.async_get_api(hass, LLM_API_ID, _ctx())
     with patch(SEND, new_callable=AsyncMock, return_value={"message_id": "<m@x>"}) as send:
-        first = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=MAIL))
+        first = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=MAIL))
         assert first.error is False and send.await_count == 1
-        until = entry.runtime_data.lock_source("claude:-", "icloud_get_mail")
+        until = entry.runtime_data.lock_source("claude:-", "mail_get")
 
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
@@ -83,7 +84,7 @@ async def test_quota_and_lock_survive_a_reload(hass: HomeAssistant, mock_discove
         assert clients.guard.used(QUOTA_MAIL_SEND) == 1
         assert clients.locked_until("claude:-") == until
         api = await llm.async_get_api(hass, LLM_API_ID, _ctx())
-        second = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=MAIL))
+        second = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=MAIL))
         assert second.error is True and second.data["code"] == "blocked"
         assert send.await_count == 1
 
@@ -94,7 +95,7 @@ async def test_open_approvals_are_closed_by_a_restart(
     entry = await _setup(hass, **{CONF_APPROVAL_SEND: True})
     api = await llm.async_get_api(hass, LLM_API_ID, _ctx())
     with patch(SEND, new_callable=AsyncMock) as send:
-        parked = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=MAIL))
+        parked = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=MAIL))
         request_id = parked.data["request_id"]
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
@@ -115,7 +116,7 @@ async def test_delayed_sending_goes_out_after_the_delay(hass: HomeAssistant, moc
     assert "delay" not in API_PROMPT
     api = await llm.async_get_api(hass, LLM_API_ID, _ctx())
     with patch(SEND, new_callable=AsyncMock, return_value={"message_id": "<m@x>"}) as send:
-        result = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=MAIL))
+        result = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=MAIL))
         assert result.error is False and result.data["code"] == "scheduled"
         request_id = result.data["request_id"]
         send.assert_not_awaited()
@@ -132,7 +133,7 @@ async def test_delayed_sending_can_be_cancelled(hass: HomeAssistant, mock_discov
     entry = await _setup(hass, **{CONF_SEND_DELAY: 60})
     api = await llm.async_get_api(hass, LLM_API_ID, _ctx())
     with patch(SEND, new_callable=AsyncMock) as send:
-        result = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=MAIL))
+        result = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=MAIL))
         ws = await hass_ws_client(hass)
         await ws.send_json(
             {
@@ -149,7 +150,7 @@ async def test_delayed_sending_can_be_cancelled(hass: HomeAssistant, mock_discov
         send.assert_not_awaited()
     # a pending delayed mail is not sent after a restart either
     with patch(SEND, new_callable=AsyncMock) as send:
-        later = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=MAIL))
+        later = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=MAIL))
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=120))
@@ -162,7 +163,7 @@ async def test_delayed_sending_checks_the_policy_at_once(hass: HomeAssistant, mo
     await _setup(hass, **{CONF_SEND_DELAY: 30, CONF_LIMIT_MAIL_SEND: 1})
     api = await llm.async_get_api(hass, LLM_API_ID, _ctx())
     no_subject = await api.async_call_tool(
-        llm.ToolInput(tool_name="icloud_send_mail", tool_args={"to": ["a@b.c"], "body": "x"})
+        llm.ToolInput(tool_name="mail_send", tool_args={"to": ["a@b.c"], "body": "x"})
     )
     assert no_subject.error is True and no_subject.data["code"] == "failed"
 
@@ -171,7 +172,7 @@ async def test_approval_wins_over_delay(hass: HomeAssistant, mock_discover: Asyn
     entry = await _setup(hass, **{CONF_SEND_DELAY: 30, CONF_APPROVAL_SEND: True})
     assert "delay" not in capability_hints(entry.options)
     api = await llm.async_get_api(hass, LLM_API_ID, _ctx())
-    result = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=MAIL))
+    result = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=MAIL))
     assert result.data["code"] == "approval_required"
 
 
@@ -281,7 +282,7 @@ async def test_open_approval_expires_on_time(hass: HomeAssistant, mock_discover:
     entry = await _setup(hass, **{CONF_APPROVAL_SEND: True})
     api = await llm.async_get_api(hass, LLM_API_ID, _ctx())
     with patch(SEND, new_callable=AsyncMock) as send:
-        parked = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=MAIL))
+        parked = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=MAIL))
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=16))
         await hass.async_block_till_done()
         send.assert_not_awaited()

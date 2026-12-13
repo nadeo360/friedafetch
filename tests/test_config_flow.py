@@ -19,12 +19,23 @@ from custom_components.friedafetch.const import (
 )
 from custom_components.friedafetch.dav import DavAuthError, DavError
 from custom_components.friedafetch.mail import MailAuthError
+from custom_components.friedafetch.providers import CONF_PROVIDER, ICLOUD
 
 from .conftest import APP_PASSWORD, APPLE_ID
 
 
-async def test_user_flow_success(hass: HomeAssistant, mock_discover: AsyncMock, mock_mail_login: AsyncMock) -> None:
+async def _icloud_form(hass: HomeAssistant) -> dict:
+    """The flow up to the login form of iCloud (the first step asks for the provider)."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_PROVIDER: ICLOUD})
+    assert result["step_id"] == "icloud"
+    return result
+
+
+async def test_user_flow_success(hass: HomeAssistant, mock_discover: AsyncMock, mock_mail_login: AsyncMock) -> None:
+    result = await _icloud_form(hass)
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {}
 
@@ -35,14 +46,19 @@ async def test_user_flow_success(hass: HomeAssistant, mock_discover: AsyncMock, 
         await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == APPLE_ID
-    assert result["data"] == {CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD, CONF_FROM_ADDRESS: APPLE_ID}
+    assert result["data"] == {
+        CONF_PROVIDER: ICLOUD,
+        CONF_APPLE_ID: APPLE_ID,
+        CONF_APP_PASSWORD: APP_PASSWORD,
+        CONF_FROM_ADDRESS: APPLE_ID,
+    }
     assert result["options"][CONF_ENABLE_MAIL] is True
     assert result["result"].unique_id == APPLE_ID
     assert setup.call_count == 1
 
 
 async def test_user_flow_mail_unavailable_disables_mail(hass: HomeAssistant, mock_discover: AsyncMock) -> None:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await _icloud_form(hass)
     with (
         patch(
             "custom_components.friedafetch.mail.ICloudMail.async_test_login",
@@ -60,7 +76,7 @@ async def test_user_flow_mail_unavailable_disables_mail(hass: HomeAssistant, moc
 
 
 async def test_user_flow_errors(hass: HomeAssistant) -> None:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await _icloud_form(hass)
     with patch(
         "custom_components.friedafetch.caldav_client.ICloudCalDav.async_discover",
         new_callable=AsyncMock,
@@ -85,9 +101,9 @@ async def test_user_flow_errors(hass: HomeAssistant) -> None:
 
 async def test_already_configured(hass: HomeAssistant, mock_discover: AsyncMock, mock_mail_login: AsyncMock) -> None:
     MockConfigEntry(
-        domain=DOMAIN, unique_id=APPLE_ID, data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: "x"}
+        minor_version=2, domain=DOMAIN, unique_id=APPLE_ID, data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: "x"}
     ).add_to_hass(hass)
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await _icloud_form(hass)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD}
     )
@@ -96,7 +112,9 @@ async def test_already_configured(hass: HomeAssistant, mock_discover: AsyncMock,
 
 
 async def test_reauth_flow(hass: HomeAssistant, mock_discover: AsyncMock, mock_mail_login: AsyncMock) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, unique_id=APPLE_ID, data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: "old"})
+    entry = MockConfigEntry(
+        minor_version=2, domain=DOMAIN, unique_id=APPLE_ID, data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: "old"}
+    )
     entry.add_to_hass(hass)
     with patch("custom_components.friedafetch.async_setup_entry", return_value=True):
         result = await entry.start_reauth_flow(hass)
@@ -110,7 +128,9 @@ async def test_reauth_flow(hass: HomeAssistant, mock_discover: AsyncMock, mock_m
 
 
 async def test_options_flow(hass: HomeAssistant, mock_discover: AsyncMock) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, unique_id=APPLE_ID, data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: "x"})
+    entry = MockConfigEntry(
+        minor_version=2, domain=DOMAIN, unique_id=APPLE_ID, data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: "x"}
+    )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()

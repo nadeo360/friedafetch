@@ -54,7 +54,10 @@ async def test_delete_many_moves_to_trash_in_one_call() -> None:
 
 async def test_tools_accept_uid_lists(hass: HomeAssistant, mock_discover: AsyncMock) -> None:
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id=APPLE_ID, data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD}
+        minor_version=2,
+        domain=DOMAIN,
+        unique_id=APPLE_ID,
+        data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD},
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -68,12 +71,12 @@ async def test_tools_accept_uid_lists(hass: HomeAssistant, mock_discover: AsyncM
         return_value={"uids": [1, 2, 3], "count": 3, "action": "moved_to_trash"},
     ) as delete:
         result = await api.async_call_tool(
-            llm.ToolInput(tool_name="icloud_delete_mail", tool_args={"uids": [1, 2], "uid": 3, "mailbox": "INBOX"})
+            llm.ToolInput(tool_name="mail_delete", tool_args={"uids": [1, 2], "uid": 3, "mailbox": "INBOX"})
         )
     delete.assert_awaited_once_with("INBOX", [3, 1, 2])
     assert result.error is False
     assert result.data["count"] == 3
 
-    result = await api.async_call_tool(llm.ToolInput(tool_name="icloud_mark_mail", tool_args={"seen": True}))
+    result = await api.async_call_tool(llm.ToolInput(tool_name="mail_mark", tool_args={"seen": True}))
     assert result.error is True
     assert "uid" in result.data["error"]

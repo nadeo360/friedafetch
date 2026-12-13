@@ -16,7 +16,10 @@ MAILBOXES = [{"name": "INBOX", "special_use": None}, {"name": "Archive", "specia
 
 async def _setup(hass: HomeAssistant) -> MockConfigEntry:
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id=APPLE_ID, data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD}
+        minor_version=2,
+        domain=DOMAIN,
+        unique_id=APPLE_ID,
+        data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD},
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -123,16 +126,18 @@ async def test_subscribe_sends_live_updates(
     await ws.send_json({"id": 1, "type": "friedafetch/subscribe"})
     assert (await ws.receive_json())["success"]
 
-    await entry.runtime_data.audit.async_record(tool="icloud_move_mail", action="move", params={}, result="ok")
+    await entry.runtime_data.audit.async_record(tool="mail_move", action="move", params={}, result="ok")
     event = await ws.receive_json()
     assert event["id"] == 1 and event["event"] == {"entry_id": entry.entry_id, "topic": "audit"}
 
-    await entry.runtime_data.usage.async_record(entry.entry_id, "icloud_list_events", write=False, ok=True, source=None)
+    await entry.runtime_data.usage.async_record(
+        entry.entry_id, "calendar_list_events", write=False, ok=True, source=None
+    )
     assert (await ws.receive_json())["event"]["topic"] == "usage"
 
     await ws.send_json({"id": 2, "type": "unsubscribe_events", "subscription": 1})
     assert (await ws.receive_json())["success"]
-    await entry.runtime_data.audit.async_record(tool="icloud_move_mail", action="move", params={}, result="ok")
+    await entry.runtime_data.audit.async_record(tool="mail_move", action="move", params={}, result="ok")
     await ws.send_json({"id": 3, "type": "ping"})
     assert (await ws.receive_json())["type"] == "pong"  # no event arrived in between
 

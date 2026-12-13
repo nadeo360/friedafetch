@@ -45,8 +45,15 @@ from homeassistant.util import dt as dt_util
 
 from .access import READ_ONLY, async_get_access, tool_scope
 from .accounts import account_label
-from .const import CONF_APPLE_ID, CONF_ENDPOINT_ADMIN_ONLY, DEFAULT_ENDPOINT_ADMIN_ONLY, DOMAIN
-from .llm_api import API_PROMPT, ICloudClients, build_tools, capability_hints
+from .const import (
+    CONF_APPLE_ID,
+    CONF_ENDPOINT_ADMIN_ONLY,
+    CONF_EXPOSE,
+    DEFAULT_ENDPOINT_ADMIN_ONLY,
+    DEFAULT_EXPOSE,
+    DOMAIN,
+)
+from .llm_api import ICloudClients, api_prompt, build_tools, capability_hints
 from .schema import vol
 from .usage import async_get_usage
 
@@ -88,7 +95,7 @@ class ServedTool:
     def description(self) -> str:
         base = self.tool.description or ""
         if self.name != self.tool.name:
-            return f"{base} (iCloud account: {self.entry.data.get(CONF_APPLE_ID)})".strip()
+            return f"{base} (account: {self.entry.data.get(CONF_APPLE_ID)})".strip()
         return base
 
 
@@ -96,8 +103,12 @@ class ServedTool:
 
 
 def _loaded_entries(hass: HomeAssistant) -> list[ConfigEntry]:
-    """Return the loaded config entries that have clients attached, oldest first."""
-    entries = [e for e in hass.config_entries.async_loaded_entries(DOMAIN) if isinstance(e.runtime_data, ICloudClients)]
+    """Return the loaded accounts the endpoint serves (not those hidden from assistants), oldest first."""
+    entries = [
+        e
+        for e in hass.config_entries.async_loaded_entries(DOMAIN)
+        if isinstance(e.runtime_data, ICloudClients) and e.options.get(CONF_EXPOSE, DEFAULT_EXPOSE)
+    ]
     entries.sort(key=lambda e: e.created_at)
     return entries
 
@@ -205,15 +216,20 @@ async def async_call_served_tool(
 
 def _instructions(hass: HomeAssistant, profile: str = "full") -> str:
     now = dt_util.now()
-    accounts = ", ".join(e.data.get(CONF_APPLE_ID, "") for e in _loaded_entries(hass)) or "(default)"
-    prompt = API_PROMPT.format(
-        tz=now.tzname() or str(now.tzinfo), now=now.isoformat(timespec="minutes"), account=accounts
+    prompt = api_prompt(
+        [(e.data.get(CONF_APPLE_ID, ""), e.runtime_data) for e in _loaded_entries(hass)],
+        tz=now.tzname() or str(now.tzinfo),
+        now=now.isoformat(timespec="minutes"),
     )
     if profile == "readonly":
         return prompt + " This endpoint is read-only: no tool here can change anything."
     entries = _loaded_entries(hass)
     for entry in entries:
-        hints = capability_hints(entry.runtime_data.options, account_label(entry) if len(entries) > 1 else "")
+        hints = capability_hints(
+            entry.runtime_data.options,
+            account_label(entry) if len(entries) > 1 else "",
+            features=entry.runtime_data.features,
+        )
         if hints:
             prompt += " " + hints
     return prompt

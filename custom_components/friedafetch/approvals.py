@@ -26,6 +26,7 @@ from homeassistant.helpers.event import async_call_later
 
 from .audit import sanitize_params
 from .const import APPROVAL_ACTION_PREFIX, DOMAIN
+from .tool_names import current_name
 
 if TYPE_CHECKING:
     from .audit import AuditLog
@@ -81,6 +82,7 @@ class ApprovalManager:
         self._hass = hass
         self._entry_id = entry_id
         self._account = account
+        self.status_tool = "frieda_approval_status"  # the name the assistant knows (icloud_… with legacy names)
         self._audit = audit
         self._notify = (notify_service or "").strip().removeprefix("notify.") or None
         self._timeout = max(1, int(timeout_minutes))
@@ -177,7 +179,7 @@ class ApprovalManager:
             "message": (
                 "This action requires approval by the Home Assistant admin (notification or the 'Frieda' "
                 "panel). It will be executed automatically once approved; check the outcome with "
-                f"icloud_approval_status(request_id='{req.id}'). Do not retry the call."
+                f"{self.status_tool}(request_id='{req.id}'). Do not retry the call."
             ),
         }
 
@@ -235,7 +237,7 @@ class ApprovalManager:
             "send_at": req.expires,
             "message": (
                 f"The e-mail will be sent at {send_at} unless the user cancels it (Frieda panel or notification). "
-                f"Check the outcome with icloud_approval_status(request_id='{req.id}'). Do not retry the call."
+                f"Check the outcome with frieda_approval_status(request_id='{req.id}'). Do not retry the call."
             ),
         }
 
@@ -465,6 +467,7 @@ class ApprovalManager:
                 continue
             try:
                 req = ApprovalRequest(**{k: v for k, v in item.items() if k in fields})
+                req.tool = current_name(req.tool)  # requests from before 3.0 name the tools icloud_…
             except TypeError:
                 continue
             if req.status == "pending":

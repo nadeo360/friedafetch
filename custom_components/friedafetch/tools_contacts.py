@@ -51,7 +51,7 @@ _CONTACT_FIELDS = {
 
 
 class SearchContacts(ICloudTool):
-    name = "icloud_search_contacts"
+    name = "contacts_search"
     feature = "contacts"
     description = "Search iCloud contacts by name, e-mail, phone number, company or note. Empty query lists all contacts alphabetically."
     parameters = vol.Schema({vol.Optional("query", description="Search text"): str, vol.Optional("limit"): int})
@@ -64,7 +64,7 @@ class SearchContacts(ICloudTool):
 
 
 class GetContact(ICloudTool):
-    name = "icloud_get_contact"
+    name = "contacts_get"
     feature = "contacts"
     description = "Get a single contact by uid."
     parameters = vol.Schema({vol.Required("uid"): str})
@@ -74,7 +74,7 @@ class GetContact(ICloudTool):
 
 
 class CreateContact(ICloudTool):
-    name = "icloud_create_contact"
+    name = "contacts_create"
     feature = "contacts"
     writes = True
     description = "Create a new iCloud contact. Provide at least a name, organization or e-mail."
@@ -89,7 +89,7 @@ class CreateContact(ICloudTool):
 
 
 class UpdateContact(ICloudTool):
-    name = "icloud_update_contact"
+    name = "contacts_update"
     feature = "contacts"
     writes = True
     description = (
@@ -106,7 +106,7 @@ class UpdateContact(ICloudTool):
 
 
 class DeleteContact(ICloudTool):
-    name = "icloud_delete_contact"
+    name = "contacts_delete"
     feature = "contacts"
     writes = True
     deletes = True

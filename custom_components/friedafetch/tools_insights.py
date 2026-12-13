@@ -16,7 +16,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class FindFreeTime(ICloudTool):
-    name = "icloud_find_free_time"
+    name = "calendar_find_free_time"
     feature = "calendar"
     description = (
         "Find free time slots of a given length in the user's calendars, e.g. to propose meeting times. "
@@ -68,7 +68,7 @@ class FindFreeTime(ICloudTool):
 
 
 class UpcomingBirthdays(ICloudTool):
-    name = "icloud_upcoming_birthdays"
+    name = "contacts_upcoming_birthdays"
     feature = "contacts"
     description = "List the birthdays of the user's contacts in the coming days (with the age they turn, if known)."
     parameters = vol.Schema({vol.Optional("days", description="Look ahead this many days (default 30, max 366)"): int})
@@ -81,11 +81,11 @@ class UpcomingBirthdays(ICloudTool):
 
 
 class FindDuplicateContacts(ICloudTool):
-    name = "icloud_find_duplicate_contacts"
+    name = "contacts_find_duplicates"
     feature = "contacts"
     description = (
         "Find contacts that are probably duplicates (same e-mail address, phone number or name). "
-        "Merging is done with icloud_update_contact and icloud_delete_contact after confirming with the user."
+        "Merging is done with contacts_update and contacts_delete after confirming with the user."
     )
     parameters = vol.Schema({vol.Optional("limit", description="Maximum number of groups (default 50)"): int})
 

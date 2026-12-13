@@ -36,6 +36,7 @@ SEND = {"to": ["friend@example.com"], "subject": "Hi", "body": "Text"}
 
 async def _setup(hass: HomeAssistant, **options) -> MockConfigEntry:
     entry = MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         unique_id=APPLE_ID,
         data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD},
@@ -66,34 +67,34 @@ async def test_suspicious_mail_locks_sending_for_that_caller(
     entry = await _setup(hass)
     api = await _api(hass)
     with patch(f"{MAIL}.async_get_message", AsyncMock(return_value=dict(SUSPICIOUS))):
-        read = await api.async_call_tool(llm.ToolInput(tool_name="icloud_get_mail", tool_args={"uid": 7}))
+        read = await api.async_call_tool(llm.ToolInput(tool_name="mail_get", tool_args={"uid": 7}))
     assert read.error is False and "injection_lock" in read.data
 
     with patch(f"{MAIL}.async_send", AsyncMock(return_value={"message_id": "<m>"})) as send:
-        blocked = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=dict(SEND)))
+        blocked = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=dict(SEND)))
         assert blocked.error is True and blocked.data["code"] == "blocked" and "locked_until" in blocked.data
         send.assert_not_awaited()
         # reading stays possible, other callers are not affected
         other = await _api(hass, "u2")
-        ok = await other.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=dict(SEND)))
+        ok = await other.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=dict(SEND)))
         assert ok.error is False
         send.assert_awaited_once()
 
     with patch(f"{MAIL}.async_delete", AsyncMock(return_value={"count": 1})) as delete:
-        blocked = await api.async_call_tool(llm.ToolInput(tool_name="icloud_delete_mail", tool_args={"uid": 7}))
+        blocked = await api.async_call_tool(llm.ToolInput(tool_name="mail_delete", tool_args={"uid": 7}))
         assert blocked.data["code"] == "blocked"
         delete.assert_not_awaited()
 
     ws = await hass_ws_client(hass)
     await ws.send_json({"id": 1, "type": "friedafetch/overview"})
     locks = (await ws.receive_json())["result"]["injection_locks"]
-    assert locks[0]["source"] == "claude:u1" and locks[0]["tool"] == "icloud_get_mail"
+    assert locks[0]["source"] == "claude:u1" and locks[0]["tool"] == "mail_get"
 
     # the lock expires
     clients = entry.runtime_data
     clients._locks["claude:u1"]["until"] = dt_util.utcnow() - timedelta(seconds=1)  # noqa: SLF001
     with patch(f"{MAIL}.async_send", AsyncMock(return_value={"message_id": "<m>"})) as send:
-        ok = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=dict(SEND)))
+        ok = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=dict(SEND)))
     assert ok.error is False and clients.lock_status() == []
 
 
@@ -101,11 +102,11 @@ async def test_lock_parks_for_approval_when_approvals_exist(hass: HomeAssistant,
     await _setup(hass, **{CONF_APPROVAL_MASS: 50})  # approvals active, but sending itself needs none
     api = await _api(hass)
     with patch(f"{MAIL}.async_get_message", AsyncMock(return_value=dict(SUSPICIOUS))):
-        await api.async_call_tool(llm.ToolInput(tool_name="icloud_get_mail", tool_args={"uid": 7}))
+        await api.async_call_tool(llm.ToolInput(tool_name="mail_get", tool_args={"uid": 7}))
     with patch(f"{MAIL}.async_send", AsyncMock(return_value={"message_id": "<m>"})) as send:
-        parked = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=dict(SEND)))
+        parked = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=dict(SEND)))
         status = await api.async_call_tool(
-            llm.ToolInput(tool_name="icloud_approval_status", tool_args={"request_id": parked.data["request_id"]})
+            llm.ToolInput(tool_name="frieda_approval_status", tool_args={"request_id": parked.data["request_id"]})
         )
     assert parked.data["code"] == "approval_required" and status.data["reason"] == "injection"
     send.assert_not_awaited()
@@ -115,10 +116,10 @@ async def test_lock_can_be_switched_off(hass: HomeAssistant, mock_discover: Asyn
     await _setup(hass, **{CONF_INJECTION_LOCK: False})
     api = await _api(hass)
     with patch(f"{MAIL}.async_get_message", AsyncMock(return_value=dict(SUSPICIOUS))):
-        read = await api.async_call_tool(llm.ToolInput(tool_name="icloud_get_mail", tool_args={"uid": 7}))
+        read = await api.async_call_tool(llm.ToolInput(tool_name="mail_get", tool_args={"uid": 7}))
     assert "injection_lock" not in read.data
     with patch(f"{MAIL}.async_send", AsyncMock(return_value={"message_id": "<m>"})):
-        ok = await api.async_call_tool(llm.ToolInput(tool_name="icloud_send_mail", tool_args=dict(SEND)))
+        ok = await api.async_call_tool(llm.ToolInput(tool_name="mail_send", tool_args=dict(SEND)))
     assert ok.error is False
 
 

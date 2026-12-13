@@ -25,6 +25,7 @@ from .conftest import APP_PASSWORD, APPLE_ID
 
 async def _setup(hass: HomeAssistant, **options) -> MockConfigEntry:
     entry = MockConfigEntry(
+        minor_version=2,
         domain=DOMAIN,
         unique_id=APPLE_ID,
         data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD},
@@ -46,7 +47,7 @@ async def test_send_is_parked_and_executed_on_approval(
     await _setup(hass)
     events = async_capture_events(hass, AUDIT_EVENT)
     api = await llm.async_get_api(hass, LLM_API_ID, _ctx())
-    assert "icloud_approval_status" in {t.name for t in api.tools}
+    assert "frieda_approval_status" in {t.name for t in api.tools}
 
     with patch(
         "custom_components.friedafetch.mail.ICloudMail.async_send",
@@ -54,7 +55,7 @@ async def test_send_is_parked_and_executed_on_approval(
         return_value={"message_id": "<m@x>", "to": ["a@b.c"], "subject": "Hi"},
     ) as send:
         parked = await api.async_call_tool(
-            llm.ToolInput(tool_name="icloud_send_mail", tool_args={"to": ["a@b.c"], "subject": "Hi", "body": "Text"})
+            llm.ToolInput(tool_name="mail_send", tool_args={"to": ["a@b.c"], "subject": "Hi", "body": "Text"})
         )
         assert parked.error is False
         assert parked.data["code"] == "approval_required"
@@ -65,7 +66,7 @@ async def test_send_is_parked_and_executed_on_approval(
         assert any(request_id in nid for nid in notifications)
 
         status = await api.async_call_tool(
-            llm.ToolInput(tool_name="icloud_approval_status", tool_args={"request_id": request_id})
+            llm.ToolInput(tool_name="frieda_approval_status", tool_args={"request_id": request_id})
         )
         assert status.data["status"] == "pending" and status.data["reason"] == "send"
 
@@ -84,7 +85,7 @@ async def test_send_is_parked_and_executed_on_approval(
         send.assert_awaited_once()
 
         status = await api.async_call_tool(
-            llm.ToolInput(tool_name="icloud_approval_status", tool_args={"request_id": request_id})
+            llm.ToolInput(tool_name="frieda_approval_status", tool_args={"request_id": request_id})
         )
         assert status.data["status"] == "executed"
         # deciding twice fails
@@ -107,14 +108,12 @@ async def test_deny_and_mass_threshold(hass: HomeAssistant, mock_discover: Async
     ) as move:
         # below the threshold: executes directly
         ok = await api.async_call_tool(
-            llm.ToolInput(tool_name="icloud_move_mail", tool_args={"uids": [1, 2], "target_mailbox": "Archive"})
+            llm.ToolInput(tool_name="mail_move", tool_args={"uids": [1, 2], "target_mailbox": "Archive"})
         )
         assert ok.error is False and move.await_count == 1
         # above the threshold: parked
         parked = await api.async_call_tool(
-            llm.ToolInput(
-                tool_name="icloud_move_mail", tool_args={"uids": [1, 2, 3, 4, 5, 6], "target_mailbox": "Archive"}
-            )
+            llm.ToolInput(tool_name="mail_move", tool_args={"uids": [1, 2, 3, 4, 5, 6], "target_mailbox": "Archive"})
         )
         assert parked.data["code"] == "approval_required" and parked.data["reason"] == "mass"
         ws = await hass_ws_client(hass)
@@ -143,7 +142,7 @@ async def test_mobile_action_and_notify_service(hass: HomeAssistant, mock_discov
     with patch(
         "custom_components.friedafetch.carddav_client.ICloudCardDav.async_delete", new_callable=AsyncMock
     ) as delete:
-        parked = await api.async_call_tool(llm.ToolInput(tool_name="icloud_delete_contact", tool_args={"uid": "c1"}))
+        parked = await api.async_call_tool(llm.ToolInput(tool_name="contacts_delete", tool_args={"uid": "c1"}))
         await hass.async_block_till_done()
         request_id = parked.data["request_id"]
         assert calls and calls[0]["data"]["actions"][0]["action"] == f"FRIEDAFETCH_APPROVE_{request_id}"
@@ -156,11 +155,14 @@ async def test_mobile_action_and_notify_service(hass: HomeAssistant, mock_discov
 
 async def test_no_approvals_when_disabled(hass: HomeAssistant, mock_discover: AsyncMock) -> None:
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id=APPLE_ID, data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD}
+        minor_version=2,
+        domain=DOMAIN,
+        unique_id=APPLE_ID,
+        data={CONF_APPLE_ID: APPLE_ID, CONF_APP_PASSWORD: APP_PASSWORD},
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     api = await llm.async_get_api(hass, LLM_API_ID, _ctx())
-    assert "icloud_approval_status" not in {t.name for t in api.tools}
+    assert "frieda_approval_status" not in {t.name for t in api.tools}
     assert entry.runtime_data.approvals is None
