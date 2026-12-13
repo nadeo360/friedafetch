@@ -173,6 +173,7 @@ Der Optionsdialog hat drei Bereiche: **Tools und Konto**, **Sicherheit und Leitp
 | Standard-Maximalanzahl       | Standard-Limit für Listen (1–200)                                       |
 | Absenderadresse              | `From:` für ausgehende Mails (Standard: die Anmeldeadresse; muss beim Anbieter als Absender erlaubt sein, bei iCloud ein Alias) |
 | Ordner für Anhänge           | Ablage für `mail_save_attachments` (und Regeln von Frieda Postfach) (Standard: ein eigener Ordner, `frieda_attachments` im Konfigurationsordner, den der Medienbrowser nicht zeigt; ein gewählter Ordner muss ein erlaubter Pfad sein) |
+| Anzeigename                  | wie das Konto in allen Panels und Modul-Geräten heißt (Werkzeugnamen bleiben) |
 | Kontobezeichnung             | Kurzname, der bei mehreren Konten als Tool-Suffix dient                      |
 | Bereich Sicherheit           | Kontingente, Empfänger-Richtlinie, geschützte Kalender/Postfächer, verborgene Postfächer (siehe Sicherheit) |
 
@@ -324,7 +325,8 @@ Die Integration legt in der Seitenleiste von Home Assistant den Eintrag **„Fri
 oder Englisch je nach HA-Sprache):
 
 - **Konten:** Bei mehreren Konten oben eine Kontoauswahl, gleich in Frieda, Frieda Postfach und Drop It: jedes Konto
-  mit dem Namen, den du seinem Gerät gegeben hast (sonst Kontobezeichnung oder Anbieter), und ein paar Angaben als
+  mit seinem **Anzeigenamen** aus Friedas Optionen (sonst einem Namen, den du einem Modul-Gerät gegeben hast,
+  Kontobezeichnung oder Anbieter); Speichern des Anzeigenamens benennt auch die Modul-Geräte um, und ein paar Angaben als
   Chips. Am Handy liegen die Tabs in allen Panels unten. In der Integrationsliste heißt sie **Frieda (iCloud & more)**.
 - **Überblick:** ob der MCP-Endpunkt aktiv ist (beide URLs zum Kopieren – für die lokale Adresse und, falls
   eingerichtet, die externe Adresse und Home Assistant Cloud –, Zahl der lesenden und schreibenden Tools, Token-Regel), welche MCP-Clients sich zuletzt verbunden haben (Name und Version aus dem MCP-Handshake), ob der
@@ -391,7 +393,7 @@ die sich an ein Frieda-Konto hängen, dessen Verbindung und Leitplanken nutzen u
 ## Sicherheit
 
 - **Passwort:** Wo der Anbieter es anbietet, ein App-Passwort (jederzeit beim Anbieter widerrufbar), sonst das
-  Mail-Passwort. Es wird in Diagnosedaten geschwärzt, ebenso Anmeldeadresse, eigene Server, Absenderadresse, Kontobezeichnung, Empfänger-Freigabeliste,
+  Mail-Passwort. Es wird in Diagnosedaten geschwärzt, ebenso Anmeldeadresse, eigene Server, Absenderadresse, Anzeigename, Kontobezeichnung, Empfänger-Freigabeliste,
   Benachrichtigungsdienst, geschützte und verborgene Kalender und Postfächer, Anhang-Ordner und Kalendernamen.
   Verbindungen gehen ausschließlich verschlüsselt mit geprüftem Zertifikat an die Server des Anbieters, es gibt
   keine Telemetrie. TLS bleibt Python und OpenSSL von Home Assistant überlassen: Der Post-Quanten-Hybrid-Schlüsseltausch

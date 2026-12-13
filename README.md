@@ -163,6 +163,7 @@ The options dialog has three sections: **Tools and account**, **Security and gua
 | Default maximum number of results        | default list limit (1–200)                                               |
 | Sender address                           | `From:` for outgoing mail (default: the login address; the provider must allow it as sender, with iCloud an alias) |
 | Attachment folder                        | where `mail_save_attachments` (and Frieda Postfach rules) store files (default: a folder of its own, `frieda_attachments` in the configuration folder, which the media browser does not show; a chosen folder must be an allowed path) |
+| Display name                             | what the account is called in all panels and module devices (tool names stay) |
 | Account label                            | short name used as tool suffix when several accounts are configured      |
 | Security section                         | quotas, recipient policy, protected calendars/mailboxes, hidden mailboxes (see Security) |
 
@@ -260,7 +261,8 @@ The integration adds **"Frieda"** to the Home Assistant sidebar (admins only, Ge
 language):
 
 - **Accounts:** with several accounts a switcher at the top, the same in Frieda, Frieda Postfach and Drop It: each
-  account with the name you gave its device (else its account label or provider) and a few facts as chips. On phones
+  account with its **display name** from Frieda's options (else a name you gave a module device, its account label or
+  provider); saving the display name also renames the module devices and a few facts as chips. On phones
   the tabs sit at the bottom in every panel. In the integration list it is called **Frieda (iCloud & more)**.
 - **Overview:** whether the MCP endpoint is active (both URLs to copy – for the local address and, if set up, the
   external address and Home Assistant Cloud –, number of reading and writing tools, token rule), the MCP clients that connected recently (name and version from the MCP handshake), whether the LLM API is
@@ -322,7 +324,7 @@ a Frieda account, reuse its connection and guard rails, and add their tools to i
 ## Security
 
 - **Password:** where the provider offers it, an app password (revocable at the provider any time), otherwise the
-  mail password. Diagnostics leave out the password, the login address, own servers, the sender address, the account label, the recipient allowlist, the notify service, protected and
+  mail password. Diagnostics leave out the password, the login address, own servers, the sender address, the display name, the account label, the recipient allowlist, the notify service, protected and
   hidden calendars and mailboxes, the attachment folder and the names of calendars.
   Connections go only encrypted, with a checked certificate, to the provider's servers; there is no telemetry.
   TLS is left to Home Assistant's Python and OpenSSL: the post-quantum hybrid key exchange X25519MLKEM768 is used

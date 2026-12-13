@@ -99,6 +99,7 @@
           "allow_send_mail": "Allow sending e-mails",
           "allow_delete": "Allow deleting",
           "max_results": "Maximum results",
+          "display_name": "Display name",
           "account_label": "Account label",
           "from_address": "Sender address",
           "attachments_dir": "Attachment folder",
@@ -106,6 +107,7 @@
           "legacy_tool_names": "Keep the old tool names (icloud_…)"
         },
         "data_description": {
+          "display_name": "What the account is called in the panels of Frieda, Frieda Postfach and Drop It and in their device names, e.g. “Anna's iCloud”. The tool names the AI sees stay as they are. Empty: account label or provider.",
           "account_label": "Short name like private or work. With more than one account the tools of further accounts get this suffix, e.g. calendar_list_events_work. Default: the provider (e.g. gmail), with the part of the address before the @ only if an older account of the same provider exists; accounts from before 3.0 keep the part before the @.",
           "read_only": "Hides all create, update, delete and send tools.",
           "allow_delete": "Events, contacts, e-mails and notes.",

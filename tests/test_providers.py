@@ -505,3 +505,43 @@ async def test_approval_status_finds_the_request_of_another_account(hass: HomeAs
     ):
         result = await plain.run(hass, {"request_id": "ab12cd34"})  # type: ignore[attr-defined]
     assert result["status"] == "executed"
+
+
+async def test_display_name_is_set_once_in_frieda(hass: HomeAssistant, mail_login: AsyncMock) -> None:
+    """The display name option is what every module shows; a device name given by hand is its starting value and
+    gives way once the option is saved."""
+    from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
+
+    from custom_components.friedafetch.accounts import display_name, display_names  # noqa: PLC0415
+    from custom_components.friedafetch.const import CONF_DISPLAY_NAME  # noqa: PLC0415
+
+    core = _entry("gmail", "anna@gmail.com", 0)
+    core.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(core.entry_id)
+    await hass.async_block_till_done()
+    assert display_name(hass, core) == "Gmail"  # nothing given: the provider
+
+    # an extension's device of this account, named by hand
+    ext = MockConfigEntry(domain=f"{DOMAIN}_mail", data={"account": core.entry_id})
+    ext.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    device = devices.async_get_or_create(
+        config_entry_id=ext.entry_id, identifiers={(f"{DOMAIN}_mail", ext.entry_id)}, name="Frieda Postfach (gmail)"
+    )
+    devices.async_update_device(device.id, name_by_user="Annas Gmail")
+    assert display_name(hass, core) == "Annas Gmail"
+
+    # the options offer it as the starting value; saving moves the name into Frieda and clears the hand-given one
+    result = await hass.config_entries.options.async_init(core.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "tools"})
+    suggested = next(k.description["suggested_value"] for k in result["data_schema"].schema if k == CONF_DISPLAY_NAME)
+    assert suggested == "Annas Gmail"
+    with patch("custom_components.friedafetch.mail.ICloudMail.async_test_login", new_callable=AsyncMock):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"enable_mail": True, CONF_DISPLAY_NAME: "  Anna   privat  "}
+        )
+        await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert core.options[CONF_DISPLAY_NAME] == "Anna privat"
+    assert devices.async_get(device.id).name_by_user is None  # type: ignore[union-attr]
+    assert display_names(hass, [core]) == {core.entry_id: "Anna privat"}

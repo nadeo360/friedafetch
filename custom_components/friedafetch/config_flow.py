@@ -31,6 +31,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 from homeassistant.util.ssl import client_context
 
+from .accounts import clear_device_names, given_name
 from .caldav_client import ICloudCalDav
 from .carddav_client import ICloudCardDav
 from .const import (
@@ -45,6 +46,7 @@ from .const import (
     CONF_APPROVAL_SEND,
     CONF_APPROVAL_TIMEOUT,
     CONF_ATTACHMENTS_DIR,
+    CONF_DISPLAY_NAME,
     CONF_ENABLE_CALENDAR,
     CONF_ENABLE_CONTACTS,
     CONF_ENABLE_MAIL,
@@ -92,6 +94,7 @@ from .const import (
     DEFAULT_SEND_DELAY,
     DEFAULT_SEND_MAX_RECIPIENTS,
     DEFAULT_SEND_POLICY,
+    DISPLAY_NAME_MAX,
     DOMAIN,
     MAX_INJECTION_LOCK_MINUTES,
     MAX_RESULTS_LIMIT,
@@ -429,6 +432,11 @@ class ICloudMcpOptionsFlow(OptionsFlow):
         if user_input is not None:
             user_input[CONF_MAX_RESULTS] = int(user_input.get(CONF_MAX_RESULTS, DEFAULT_MAX_RESULTS))
             user_input[CONF_ACCOUNT_LABEL] = slugify(str(user_input.get(CONF_ACCOUNT_LABEL) or ""), separator="_")
+            name = " ".join(str(user_input.get(CONF_DISPLAY_NAME) or "").split())[:DISPLAY_NAME_MAX]
+            user_input[CONF_DISPLAY_NAME] = name
+            if name != self.config_entry.options.get(CONF_DISPLAY_NAME, ""):
+                # the name lives here from now on: the modules' devices take it, names given to them by hand go
+                clear_device_names(self.hass, self.config_entry.entry_id)
             if not user_input.get(CONF_FROM_ADDRESS):
                 user_input[CONF_FROM_ADDRESS] = self.config_entry.data[CONF_APPLE_ID]
             user_input[CONF_ATTACHMENTS_DIR] = str(user_input.get(CONF_ATTACHMENTS_DIR) or "").strip()
@@ -486,6 +494,15 @@ class ICloudMcpOptionsFlow(OptionsFlow):
                 vol.Required(CONF_MAX_RESULTS, default=opts.get(CONF_MAX_RESULTS, DEFAULT_MAX_RESULTS)): NumberSelector(
                     NumberSelectorConfig(min=1, max=MAX_RESULTS_LIMIT, step=1, mode=NumberSelectorMode.BOX)
                 ),
+                vol.Optional(
+                    CONF_DISPLAY_NAME,
+                    description={
+                        # the name the account had so far (a device name given by hand) is the starting value
+                        "suggested_value": opts.get(CONF_DISPLAY_NAME)
+                        or given_name(self.hass, self.config_entry.entry_id)
+                        or ""
+                    },
+                ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
                 vol.Optional(
                     CONF_ACCOUNT_LABEL, description={"suggested_value": opts.get(CONF_ACCOUNT_LABEL, "")}
                 ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),

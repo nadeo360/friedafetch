@@ -99,6 +99,7 @@
           "allow_send_mail": "Senden von E-Mails erlauben",
           "allow_delete": "Löschen erlauben",
           "max_results": "Maximale Ergebnisse",
+          "display_name": "Anzeigename",
           "account_label": "Kontobezeichnung",
           "from_address": "Absenderadresse",
           "attachments_dir": "Ordner für Anhänge",
@@ -106,6 +107,7 @@
           "legacy_tool_names": "Alte Werkzeugnamen (icloud_…) beibehalten"
         },
         "data_description": {
+          "display_name": "Wie das Konto in den Panels von Frieda, Frieda Postfach und Drop It und in deren Gerätenamen heißt, z. B. „Annas iCloud“. Die Werkzeugnamen für die KI ändern sich dadurch nicht. Leer: Kontobezeichnung oder Anbieter.",
           "account_label": "Kurzname wie privat oder arbeit. Bei mehr als einem Konto erhalten die Werkzeuge weiterer Konten dieses Suffix, z. B. calendar_list_events_arbeit. Standard: der Anbieter (z. B. gmail), mit dem Teil der Adresse vor dem @ nur, wenn es schon ein älteres Konto beim selben Anbieter gibt; Konten von vor 3.0 behalten den Teil vor dem @.",
           "read_only": "Blendet alle Tools zum Erstellen, Ändern, Löschen und Senden aus.",
           "allow_delete": "Termine, Kontakte, E-Mails und Notizen.",

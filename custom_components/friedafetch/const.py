@@ -13,6 +13,8 @@ CONF_APPLE_ID = "apple_id"
 CONF_APP_PASSWORD = "app_password"  # noqa: S105 - option key, not a secret  # nosec B105
 CONF_FROM_ADDRESS = "from_address"
 CONF_ACCOUNT_LABEL = "account_label"
+CONF_DISPLAY_NAME = "display_name"  # what people see in the panels and device names (all modules); not in tool names
+DISPLAY_NAME_MAX = 40
 
 # Options
 CONF_ENABLE_CALENDAR = "enable_calendar"

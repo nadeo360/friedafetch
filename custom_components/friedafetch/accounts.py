@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant, async_get_hass_or_none
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import slugify
 
-from .const import CONF_ACCOUNT_LABEL, CONF_APPLE_ID, CONF_LEGACY_TOOL_NAMES, DOMAIN
+from .const import CONF_ACCOUNT_LABEL, CONF_APPLE_ID, CONF_DISPLAY_NAME, CONF_LEGACY_TOOL_NAMES, DOMAIN
 from .providers import provider_id, provider_name
 
 
@@ -54,29 +54,42 @@ def account_label(entry: ConfigEntry, others: Iterable[ConfigEntry] | None = Non
     return slug or entry.entry_id[:8]
 
 
-def display_names(hass: HomeAssistant, entries: Iterable[ConfigEntry]) -> dict[str, str]:
-    """What panels call each account (by entry id), for people rather than tools.
-
-    The name the user gave a device of the account (Frieda Postfach's device: extensions point to the account with
-    ``data["account"]``), else the account label from the options, else the provider ("Gmail"). Where two accounts
-    would look alike, the address is added.
-    """
-    entries = list(entries)
+def _module_devices(hass: HomeAssistant, account: str) -> list[dr.DeviceEntry]:
+    """The devices of the extensions (Frieda Postfach, Drop It …) set up for this account (``data["account"]``)."""
     devices = dr.async_get(hass)
-    given: dict[str, str] = {}
+    out: list[dr.DeviceEntry] = []
     for ext in hass.config_entries.async_entries():
-        account = ext.data.get("account") if ext.domain.startswith(f"{DOMAIN}_") else None
-        if account and account not in given:
-            name = next(
-                (d.name_by_user for d in dr.async_entries_for_config_entry(devices, ext.entry_id) if d.name_by_user),
-                None,
-            )
-            if name:
-                given[account] = name.strip()
-    names: dict[str, str] = {}
-    for entry in entries:
-        label = str(entry.options.get(CONF_ACCOUNT_LABEL) or "").strip()
-        names[entry.entry_id] = given.get(entry.entry_id) or label or provider_name(entry.data)
+        if ext.domain.startswith(f"{DOMAIN}_") and ext.data.get("account") == account:
+            out += dr.async_entries_for_config_entry(devices, ext.entry_id)
+    return out
+
+
+def given_name(hass: HomeAssistant, account: str) -> str | None:
+    """A name the user gave one of the account's module devices by hand (before the display name option)."""
+    return next((d.name_by_user.strip() for d in _module_devices(hass, account) if d.name_by_user), None)
+
+
+def clear_device_names(hass: HomeAssistant, account: str) -> None:
+    """The account's display name is set in Frieda: names given to its module devices by hand would hide it."""
+    devices = dr.async_get(hass)
+    for device in _module_devices(hass, account):
+        if device.name_by_user:
+            devices.async_update_device(device.id, name_by_user=None)
+
+
+def display_name(hass: HomeAssistant, entry: ConfigEntry) -> str:
+    """The name of one account for people: the display name option, else a device name given by hand, else the
+    account label, else the provider. Every module shows this (panels, device names)."""
+    own = " ".join(str(entry.options.get(CONF_DISPLAY_NAME) or "").split())
+    label = str(entry.options.get(CONF_ACCOUNT_LABEL) or "").strip()
+    return own or given_name(hass, entry.entry_id) or label or provider_name(entry.data)
+
+
+def display_names(hass: HomeAssistant, entries: Iterable[ConfigEntry]) -> dict[str, str]:
+    """What panels call each account (by entry id), see display_name(). Where two accounts would look alike, the
+    address is added."""
+    entries = list(entries)
+    names = {e.entry_id: display_name(hass, e) for e in entries}
     for entry in entries:
         name = names[entry.entry_id]
         if sum(1 for n in names.values() if n == name) > 1:
