@@ -53,7 +53,9 @@ _CONTACT_FIELDS = {
 class SearchContacts(ICloudTool):
     name = "contacts_search"
     feature = "contacts"
-    description = "Search contacts by name, e-mail, phone number, company or note. Empty query lists all contacts alphabetically."
+    description = (
+        "Search contacts by name, e-mail, phone number, company or note. Empty query lists all contacts alphabetically."
+    )
     parameters = vol.Schema({vol.Optional("query", description="Search text"): str, vol.Optional("limit"): int})
 
     async def run(self, hass, args):

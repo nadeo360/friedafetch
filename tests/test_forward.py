@@ -15,7 +15,9 @@ from custom_components.friedafetch.tools_mail import async_checked_forward
 
 
 def _mail() -> ICloudMail:
-    return ICloudMail("u", "p", from_address="me@example.com", imap_host="h", imap_port=993, smtp_host="s", smtp_port=465)
+    return ICloudMail(
+        "u", "p", from_address="me@example.com", imap_host="h", imap_port=993, smtp_host="s", smtp_port=465
+    )
 
 
 def _original(**headers: str) -> EmailMessage:
