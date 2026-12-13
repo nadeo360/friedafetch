@@ -24,7 +24,7 @@ from custom_components.friedafetch.const import (
     DOMAIN,
     LLM_API_ID,
 )
-from custom_components.friedafetch.mail import MailAuthError
+from custom_components.friedafetch.mail import ICloudMail, MailAuthError
 from custom_components.friedafetch.providers import (
     CONF_CALDAV_URL,
     CONF_IMAP_HOST,
@@ -350,3 +350,50 @@ async def test_diagnostics_hide_an_own_server(hass: HomeAssistant, mail_login: A
     assert diag["provider"] == "other"
     assert diag["features"] == ["mail"]
     assert diag["calendars"] == "the provider has no calendars"
+
+
+GMAIL_LIST = [
+    b'(\\HasNoChildren) "/" "INBOX"',
+    b'(\\HasChildren \\Noselect) "/" "[Gmail]"',
+    b'(\\All \\HasNoChildren) "/" "[Gmail]/Alle Nachrichten"',
+    b'(\\HasNoChildren \\Trash) "/" "[Gmail]/Papierkorb"',
+    b'(\\Flagged \\HasNoChildren) "/" "[Gmail]/Markiert"',
+    b'(\\HasNoChildren \\Important) "/" "[Gmail]/Wichtig"',
+    b'(\\HasNoChildren \\Sent) "/" "[Gmail]/Gesendet"',
+    b'(\\HasNoChildren \\Junk) "/" "[Gmail]/Spam"',
+    b'(\\HasNoChildren) "/" "Rechnungen"',
+    b"OK done",
+]
+
+
+async def test_gmail_views_and_archive() -> None:
+    """Gmail: All Mail, Starred and Important are views; archiving moves to All Mail (drops the label)."""
+    mail = ICloudMail(
+        GMAIL,
+        PASSWORD,
+        from_address=GMAIL,
+        imap_host="imap.gmail.com",
+        imap_port=993,
+        smtp_host="smtp.gmail.com",
+        smtp_port=465,
+        smtp_ssl=True,
+        provider="gmail",
+    )
+    client = AsyncMock()
+    client.list.return_value = type("R", (), {"result": "OK", "lines": GMAIL_LIST})()
+
+    async def run(op: Any, *args: Any, **kwargs: Any) -> Any:
+        return await op(client, *args)
+
+    with patch.object(mail, "_run", side_effect=run):
+        boxes = {b["name"]: b for b in await mail.async_mailboxes()}
+        assert "[Gmail]" not in boxes
+        assert {n for n, b in boxes.items() if b["virtual"]} == {
+            "[Gmail]/Alle Nachrichten",
+            "[Gmail]/Markiert",
+            "[Gmail]/Wichtig",
+        }
+        assert not boxes["Rechnungen"]["virtual"]
+        assert await mail.async_special_mailbox("archive") == "[Gmail]/Alle Nachrichten"
+        assert await mail.async_special_mailbox("trash") == "[Gmail]/Papierkorb"
+        assert await mail.async_special_mailbox("sent") == "[Gmail]/Gesendet"

@@ -408,6 +408,9 @@ def extract_body(msg: Message, prefer_html: bool = False) -> tuple[str, str, lis
     return "", "text/plain", attachments
 
 
+VIRTUAL_SPECIAL_USES = frozenset({"all", "flagged", "important"})
+
+
 class ICloudMail:
     """Serialised access to one IMAP connection plus SMTP sending."""
 
@@ -454,7 +457,7 @@ class ICloudMail:
         """The server refused the password: no further login until the password is entered again."""
         return bool(self._shared.get("auth_failed"))
 
-    def _refuse_login(self) -> None:
+    def mark_login_refused(self) -> None:
         # providers such as Telekom, GMX and WEB.DE lock an account after a few failed logins: one refusal stops
         # every connection of the account (they share this flag) until a reload with the new password
         self._shared["auth_failed"] = True
@@ -473,7 +476,7 @@ class ICloudMail:
         except _CONNECTION_ERRORS as err:
             raise MailError(f"IMAP connection failed: {_reason(err)}") from err
         if response.result != "OK":
-            self._refuse_login()
+            self.mark_login_refused()
             raise MailAuthError("IMAP login failed - check the login and the password for Frieda")
         await self._learn_capabilities(client)
         self._qresync_on = False
@@ -659,7 +662,8 @@ class ICloudMail:
                     (
                         f[1:].lower()
                         for f in flags
-                        if f in ("\\Sent", "\\Trash", "\\Drafts", "\\Junk", "\\Archive", "\\All", "\\Flagged")
+                        if f
+                        in ("\\Sent", "\\Trash", "\\Drafts", "\\Junk", "\\Archive", "\\All", "\\Flagged", "\\Important")
                     ),
                     None,
                 )
@@ -669,6 +673,8 @@ class ICloudMail:
                         "delimiter": delim if delim != "NIL" else None,
                         "flags": flags,
                         "special_use": special,
+                        # views that show mails of other folders again (Gmail: All Mail, Starred, Important)
+                        "virtual": special in VIRTUAL_SPECIAL_USES,
                     }
                 )
             return boxes
@@ -692,9 +698,15 @@ class ICloudMail:
         return boxes
 
     async def async_special_mailbox(self, special: str) -> str | None:
-        for box in await self.async_mailboxes():
+        boxes = await self.async_mailboxes()
+        for box in boxes:
             if box["special_use"] == special:
                 return box["name"]
+        if special == "archive":
+            # Gmail has no archive folder: archiving means leaving only "All Mail" (moving there drops the label)
+            for box in boxes:
+                if box["special_use"] == "all":
+                    return box["name"]
         return None
 
     async def async_mailbox_exists(self, name: str) -> bool:
@@ -1160,7 +1172,7 @@ class ICloudMail:
                 tls_context=self._ssl_context,
             )
         except aiosmtplib.SMTPAuthenticationError as err:
-            self._refuse_login()
+            self.mark_login_refused()
             raise MailAuthError(f"SMTP authentication failed: {err}") from err
         except (aiosmtplib.SMTPException, OSError, TimeoutError) as err:
             raise MailError(f"Sending failed: {err}") from err
