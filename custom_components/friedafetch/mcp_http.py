@@ -54,6 +54,7 @@ from .const import (
     DOMAIN,
 )
 from .llm_api import ICloudClients, api_prompt, build_tools, capability_hints
+from .providers import provider_id, provider_name
 from .schema import vol
 from .usage import async_get_usage
 
@@ -95,7 +96,10 @@ class ServedTool:
     def description(self) -> str:
         base = self.tool.description or ""
         if self.name != self.tool.name:
-            return f"{base} (account: {self.entry.data.get(CONF_APPLE_ID)})".strip()
+            label = account_label(self.entry)
+            provider = provider_name(self.entry.data)
+            account = provider if label == provider_id(self.entry.data) else f"{label}, {provider}"
+            return f"{base} (account: {account})".strip()
         return base
 
 

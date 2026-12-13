@@ -106,7 +106,7 @@
           "legacy_tool_names": "Keep the old tool names (icloud_…)"
         },
         "data_description": {
-          "account_label": "Short name like private or work. With more than one account the tools of further accounts get this suffix, e.g. calendar_list_events_work. Default: the part of the address before the @.",
+          "account_label": "Short name like private or work. With more than one account the tools of further accounts get this suffix, e.g. calendar_list_events_work. Default: the provider (e.g. gmail), with the part of the address before the @ only if an older account of the same provider exists; accounts from before 3.0 keep the part before the @.",
           "read_only": "Hides all create, update, delete and send tools.",
           "allow_delete": "Events, contacts, e-mails and notes.",
           "max_results": "Default when a tool does not ask for a number.",

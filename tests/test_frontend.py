@@ -70,7 +70,7 @@ async def test_websocket_accounts(hass: HomeAssistant, mock_discover: AsyncMock,
     msg = await ws.receive_json()
     account = msg["result"]["accounts"][0]
     assert msg["success"] and account["entry_id"] == entry.entry_id
-    assert account["label"] == "test" and account["mail_enabled"] is True
+    assert account["label"] == "icloud" and account["mail_enabled"] is True
     assert account["extensions"] == [] and "rules_total" not in account
     with patch(
         "custom_components.friedafetch.mail.ICloudMail.async_mailboxes",

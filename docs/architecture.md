@@ -2,9 +2,9 @@
 
 **English** · [Deutsch](architecture.de.md)
 
-This document describes the architecture of **Frieda** (`friedafetch`, MCP connector for iCloud) and its extension
+This document describes the architecture of **Frieda** (`friedafetch`, MCP connector for iCloud and other mail providers) and its extension
 **Frieda Postfach** (`friedafetch_mail`, inbox automation and AI sorting). It follows the
-[arc42](https://arc42.org) template. State: Frieda 2.0.35, Frieda Postfach 1.0.61 (December 2026).
+[arc42](https://arc42.org) template. State: Frieda 3.0.0, Frieda Postfach 1.1.0 (December 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -15,8 +15,11 @@ Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 
 ### 1.1 Requirements overview
 
-Frieda makes a personal Apple iCloud account usable for AI assistants through Home Assistant:
+Frieda makes personal mail accounts – iCloud, Gmail, Telekom, GMX, WEB.DE, Posteo, mailbox.org or any IMAP
+provider – usable for AI assistants through Home Assistant:
 
+- **Provider profiles:** servers and capabilities per provider; calendars and contacts where the provider has
+  CalDAV/CardDAV, notes only with iCloud; an own server with TLS only.
 - **Tools for LLMs** for calendars, contacts, mail and notes – read, create, change, delete, send – plus helpers
   (free time slots, birthdays, duplicate contacts, mailbox analysis, unsubscribe, saving attachments).
 - **Two ways in:** as a Home Assistant **LLM API** (Assist agents and Home Assistant's own MCP server) and through an
@@ -197,6 +200,7 @@ flowchart TB
 | `tools_calendar.py`, `tools_contacts.py`, `tools_mail.py`, `tools_notes.py`, `tools_insights.py` | The ~30 tools, one module per area. |
 | `llm_api.py` | Tool list, option filter (`tool_allowed`, `build_tools`), prompt and the Home Assistant LLM API; re-exports the public names. |
 | `mcp_http.py` | Stateless Streamable-HTTP MCP server, without the MCP SDK (`initialize`, `ping`, `tools/list`, `tools/call`; ADR-54); profiles *full* and *readonly*; tool name suffixes for several accounts; records client names from `initialize`. |
+| `providers.py`, `tool_names.py` | Provider profiles (iCloud, Gmail, Telekom, GMX, WEB.DE, Posteo, mailbox.org, other) with servers, TLS mode and what they offer; the account's provider from the entry data (none = iCloud). Tool names by area and the map to the names before 3.0 (ADR-65, ADR-66). |
 | `caldav_client.py`, `carddav_client.py`, `dav.py`, `vcard.py` | CalDAV/CardDAV over aiohttp, iCalendar via `icalendar`, own vCard parser; contacts cache (ETag/CTag) kept encrypted in memory. |
 | `mail.py`, `notes.py` | IMAP (aioimaplib, own connection handling, `BODY.PEEK`; capabilities read after login; CONDSTORE `STATUS … HIGHESTMODSEQ` and `CHANGEDSINCE`, QRESYNC `VANISHED`; a quiet connection is checked with NOOP, a broken one is noticed at once and replaced, a command timeout is retried once on a new connection; looks and searches open a folder again so they see other devices' changes), SMTP sending, notes via the IMAP “Notes” mailbox. |
 | `guard.py` | Hourly quotas, recipient policy (any / contacts / allow list), protected and hidden calendars/mailboxes. |
@@ -669,6 +673,9 @@ in seven jobs (Chromium 2, WebKit 5), and takes Playwright's browsers from a cac
 | ADR-63 | Parcel news only through the notify service the user chose, bundled in the morning | Status changes are what people want to know about parcels, but a message per mail would be noise and HA's own notifications are not on the phone | Arrived (with where), to pick up (with code and last day), problem and overdue come one by one with a tag per parcel (a newer one replaces the older); what comes today is one message in the morning (7:30 by default), and "coming today" only for a parcel it did not name; coming home (a chosen person) names parcels at a neighbour's or to pick up once; nothing without a notify service |
 | ADR-64 | Group the parcel list by when parcels come and show one line each | The list had grown a status, a number, contents, steps, a time window, live text and three buttons per parcel; a week strip above it filtered by day | Groups *today* (with overdue and problems), *to pick up*, *tomorrow*, *this week*, *later*, *no day yet*, *returns*, *arrived*; one line names what is in it, then when and from whom; only what needs an answer stays visible; everything else opens with a tap. The week strip went; the dashboard card got the same summary line and a compact tile |
 | ADR-60 | Put a list of file hashes into the release zip and compare on start | Downloads that broke off, half updates and files of two versions mixed were invisible | A repair names changed, missing or extra code files; it finds damage, not an attacker who can write to `/config` (that is what the signed provenance is for) |
+| ADR-65 | Providers as fixed profiles plus "other provider" with servers entered by the admin; no automatic discovery; TLS only | Most users are at a handful of providers; the login and the servers must not be redirected by a forged DNS answer or a downgrade | Unknown providers need the servers typed in; profiles must be kept current |
+| ADR-66 | Tool names by area (`mail_search`, `calendar_list` …); accounts from before 3.0 keep `icloud_…` behind an option; Frieda records every call under the new name | `icloud_` misleads an assistant for a Gmail account; MCP clients keep permissions by name, so a silent rename would break them | Two names per tool in the docs for a while; stored audit, usage and approvals are mapped when they are read |
+| ADR-67 | One refused password stops every login of the account (shared flag, push included) and starts reauth | Telekom, GMX and WEB.DE lock accounts after a few failed logins; retries of several connections would lock it quickly | After a password change at the provider the account waits for the new one instead of trying |
 
 ---
 
@@ -756,6 +763,10 @@ flowchart LR
 | Q51 | A shop sends through Apple's “hide my email” relay, and its quiet parcel is marked as arrived | The relay is not learned as a quiet shop (it carries many shops); “never parcels from” takes only that one relay address. The exceptions fold away under one line below the list; each shop shows its name and is taken back on its own |
 | Q52 | A DHL key is saved in the panel or the options | DHL is asked once with a test number that was never sent; a refused key is not kept and said at the field. Only the key changed: the account takes it over without a restart, so the panel stays open; one line below the parcel list shows when DHL last answered or what went wrong. A reload for other options keeps the panel for 20 seconds instead of removing it (that sent open panels to the start page) |
 | Q53 | A reply marked *Done* (or a parcel, newsletter, date or rule idea hidden) is to come back later – after other changes, from the history, after a restart | The item is kept whole when it is dismissed (the last 40); *Undo* in the bar and in the history brings back exactly that one. The undo of the whole list (a snapshot, valid only while nothing changed) is left to the parcel corrections |
+| Q54 | A Gmail account is added with an app password | Only IMAP is asked (no CalDAV); the account offers only mail tools; the prompt names it "Gmail: mail"; nothing says calendars were switched off |
+| Q55 | The Telekom server refuses the stored password (it was changed in the customer centre) | No further login from tools, Frieda Postfach's passes or push; Home Assistant asks for the password; after it is entered the account loads again |
+| Q56 | An admin enters an own server with `https://imap.example` or a DAV address with `http://` | The form refuses both before anything is sent; with valid names the account only connects with TLS and a checked certificate |
+| Q57 | Frieda 3.0 is installed over 2.0 with an iCloud account and a Claude connector | The account becomes "iCloud" with the old tool names; Claude keeps working; after switching the names off, Claude sees `mail_search` & co. and the panel shows older entries under the new names |
 
 ---
 
@@ -764,7 +775,7 @@ flowchart LR
 | Risk / debt | Impact | Mitigation / status |
 |---|---|---|
 | App-specific password grants access to the whole iCloud mail/calendar/contacts account | High if HA is compromised | Stored only in the config entry, redacted in diagnostics; guard rails; revoke at Apple if in doubt |
-| Apple changes or restricts CalDAV/CardDAV/IMAP | Features fail | Thin protocol clients, tests per protocol; no CloudKit dependency |
+| A provider changes or restricts CalDAV/CardDAV/IMAP | Features fail | Thin protocol clients, tests per protocol; no CloudKit dependency |
 | Parked calls cannot survive a restart (the call itself is not stored) | Open approvals and delayed mails are closed at a restart and must be requested again | Quotas, locks and the approval list are persisted (ADR-17); the closed requests stay visible as expired/cancelled |
 | Prompt injection remains possible in principle | Wrong sorting, misleading summaries | No tools for the AI, restricted actions, approvals, kill switch, injection detection |
 | Push covers only the inbox | Other mailboxes only every N minutes | Documented; timer as fallback |
@@ -775,6 +786,8 @@ flowchart LR
 | Dovecot is not iCloud | iCloud may answer IMAP differently than the test server | Behaviour that differed before is pinned by tests; diagnostics show the capabilities and the state of the look |
 | A local AI model is slow (about a minute per mail) | Passes take minutes, the hourly limit is reached later | Rated mails show at once; time limit per call; re-rating waits for the hourly limit |
 | iCloud throttles or limits connections | Passes and the look fail for a while | Doubling pause instead of new logins (ADR-39); the problem sensor and, after an hour, a repair make it visible |
+| Providers differ in IMAP details (labels at Gmail, missing IDLE or CONDSTORE, folder names) | Wrong folders or duplicate mails in a search | Special-use flags first, Gmail's views marked and asked last, fallbacks to the timer and full looks; tests per provider behaviour |
+| Gmail calendars/contacts and Microsoft accounts need OAuth | Only mail at Gmail, Outlook/Hotmail not yet | Documented; OAuth through Home Assistant's application credentials is the next stage |
 
 ---
 
@@ -785,7 +798,9 @@ flowchart LR
 | **MCP** | Model Context Protocol – standard protocol through which AI clients call tools |
 | **LLM API** | Home Assistant interface that offers tools to conversation agents and HA's MCP server |
 | **AI Task** | Home Assistant integration/entity type (`ai_task.*`) that runs AI jobs with structured output |
-| **App-specific password** | Apple password for third-party apps; grants CalDAV/CardDAV/IMAP/SMTP access |
+| **App password** | Password for one app that a provider issues (Apple: app-specific password, Google: app password); grants CalDAV/CardDAV/IMAP/SMTP access and can be revoked on its own |
+| **Provider profile** | What Frieda knows about a provider (`providers.py`): IMAP/SMTP servers, TLS mode, CalDAV/CardDAV addresses, notes, where the password comes from |
+| **Legacy tool names** | The `icloud_…` names from before 3.0, kept per account until the option is switched off |
 | **IMAP IDLE / push** | IMAP extension: the server notifies about new mail on an open connection |
 | **Guard** | Frieda's policy layer: quotas, recipient policy, protected/hidden areas |
 | **Approval** | Human-in-the-loop confirmation of a parked tool call |

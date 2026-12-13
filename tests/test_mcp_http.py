@@ -166,7 +166,7 @@ async def test_initialize_labels_accounts(hass: HomeAssistant, mock_discover: As
     await _setup(hass, _entry("other@icloud.com", **{CONF_READ_ONLY: True}))
     client = await hass_client()
     instructions = (await _initialize(client))["instructions"]
-    assert "[other] Disabled by the administrator in the integration options: all write actions (read-only mode)" in (
+    assert "[icloud_other] Disabled by the administrator in the integration options: all write actions (read-only mode)" in (
         instructions
     )
 
@@ -403,10 +403,10 @@ async def test_two_accounts_merge_tools(hass: HomeAssistant, mock_discover: Asyn
     data = await _rpc(client, "tools/list")
     tools = {tool["name"]: tool for tool in data["result"]["tools"]}
     assert len(tools) == 58
-    suffix = "_other"  # derived from other@icloud.com
+    suffix = "_icloud_other"  # an older iCloud account exists, so the address is added
     assert "calendar_list" in tools
     assert f"calendar_list{suffix}" in tools
-    assert "other@icloud.com" in tools[f"calendar_list{suffix}"]["description"]
+    assert "(account: icloud_other, iCloud)" in tools[f"calendar_list{suffix}"]["description"]
 
     # the suffixed tool is dispatched to the second account's clients
     with (

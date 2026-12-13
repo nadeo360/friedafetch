@@ -15,16 +15,26 @@ Only the latest release is supported. Older versions do not receive fixes.
 
 ## Security model of the integration
 
-- **Credentials:** only an *app-specific password* of the Apple ID is used; it can be revoked at appleid.apple.com at
-  any time. It is stored in the Home Assistant config entry (`.storage/core.config_entries`, readable only by the HA
+- **Credentials:** the login and a password for Frieda per account: where the provider has them an *app password*
+  (iCloud: account.apple.com, Gmail: myaccount.google.com/apppasswords), which can be revoked at the provider at any
+  time, otherwise the provider's mail password (Telekom: the e-mail password for mail programs). It is stored in the Home Assistant config entry (`.storage/core.config_entries`, readable only by the HA
   process) and redacted in diagnostics.
-- **Connections:** the integration only talks to Apple endpoints (`caldav.icloud.com`, `contacts.icloud.com`,
-  `imap.mail.me.com`, `smtp.mail.me.com` and their partitions `pXX-*.icloud.com`), always over TLS with the
-  certificate store managed by Home Assistant. There is no telemetry and no third-party service.
+- **Connections:** the integration only talks to the servers of each account's provider: for iCloud
+  `caldav.icloud.com`, `contacts.icloud.com`, `imap.mail.me.com`, `smtp.mail.me.com` and their partitions
+  `pXX-*.icloud.com`; for the other profiles the servers in `providers.py`; for "other provider" the servers the
+  admin enters. Always encrypted with the certificate store managed by Home Assistant: IMAP with TLS from the first
+  byte, SMTP with TLS or STARTTLS that must succeed, CalDAV/CardDAV only over `https://`. There is no plain-text
+  mode and no switch to skip the certificate check, and servers are never looked up automatically (a forged DNS
+  answer could otherwise redirect the password). There is no telemetry and no third-party service.
+- **Refused passwords:** when a server refuses the password, every connection of the account (including Frieda
+  Postfach's push) stops logging in until the password is entered again (reauth); providers such as Telekom, GMX and
+  WEB.DE lock accounts after repeated failed logins.
+- **Accounts hidden from assistants:** an account with "Visible to assistants" off is in no LLM API and not on the
+  MCP endpoint; only Frieda Postfach and the admin panel use it.
 - **Post-quantum key exchange:** Home Assistant's Python (OpenSSL 3.5 and newer) offers the hybrid key exchange
   `X25519MLKEM768`; iCloud's CalDAV and CardDAV servers take it, so calendar and contact traffic recorded today cannot
-  be decrypted later by a quantum computer. iCloud's mail servers (IMAP, SMTP) offer only X25519 so far; they get the
-  hybrid exchange as soon as Apple offers it, because no code here narrows what TLS offers (checked by a test).
+  be decrypted later by a quantum computer. Mail servers (iCloud's IMAP and SMTP among them) get the hybrid exchange
+  as soon as their provider offers it, because no code here narrows what TLS offers (checked by a test).
 - **Access to the tools:** the built-in MCP endpoint `/api/friedafetch` requires a Home Assistant access token
   (Bearer). The LLM API is only offered to the assistants/MCP servers an admin explicitly enables. The rules panel in
   the sidebar and its WebSocket commands are restricted to admin users.
@@ -89,7 +99,9 @@ Every commit and pull request automatically runs:
 | Compromised dependency or build | Pinned dependencies with pip-audit, Bandit/Ruff/CodeQL, GitHub Actions pinned to commit SHAs, OpenSSF Scorecard, SBOM and signed build provenance for release assets, Dependabot, protected `main` branch. |
 | Malicious unsubscribe links in e-mail used to reach the local network (SSRF) | The link is checked in the exact form the HTTP client uses (IDNA/UTS 46 normalisation, so full-width or other-script digits cannot hide 127.0.0.1); only https on port 443, no credentials, no local host names and no numeric shorthand hosts; the connection uses a resolver that drops private, loopback and link-local addresses (also against DNS rebinding); no redirects, no cookies, fixed request body; links without one-click support are never fetched. |
 | Attachments written outside the intended folder | Folder must be allowed by Home Assistant; subfolders and file names are reduced to safe segments; the resolved target must stay below the attachment folder (symlinks included); size limit 25 MB per file. |
-| Loss of the app-specific password from HA storage | The password is only as safe as the HA instance; keep HA updated, use strong admin passwords/2FA, revoke the app-specific password at Apple if in doubt. |
+| A server entered for "other provider" that is not the user's provider | Only an admin can add an account; the servers are shown as entered and never discovered automatically; TLS with a checked certificate is mandatory, so a host without a valid certificate for its name gets no password. Diagnostics leave the servers out. |
+| Account lock-out by repeated failed logins | One refused login stops all logins of the account until a new password is entered. |
+| Loss of the app password from HA storage | The password is only as safe as the HA instance; keep HA updated, use strong admin passwords/2FA, revoke the app password at the provider if in doubt (where the provider has none, change the mail password). |
 
 ## Verifying a release
 
@@ -133,17 +145,28 @@ Es wird jeweils das neueste Release unterstützt. Ältere Versionen erhalten kei
 
 ## Sicherheitsmodell der Integration
 
-- **Zugangsdaten:** Es wird ausschließlich ein *anwendungsspezifisches Passwort* der Apple-ID verwendet, das jederzeit
-  unter appleid.apple.com widerrufen werden kann. Das Passwort liegt im Config-Entry von Home Assistant
+- **Zugangsdaten:** Login und ein Passwort für Frieda je Konto: wo der Anbieter es kennt ein *App-Passwort* (iCloud:
+  account.apple.com, Gmail: myaccount.google.com/apppasswords), das jederzeit beim Anbieter widerrufen werden kann,
+  sonst das Mail-Passwort des Anbieters (Telekom: das E-Mail-Passwort für Programme). Das Passwort liegt im Config-Entry von Home Assistant
   (`.storage/core.config_entries`, nur für den HA-Prozess lesbar) und wird in Diagnosedaten geschwärzt.
 - **Post-Quanten-Schlüsseltausch:** Pythons OpenSSL in Home Assistant (ab 3.5) bietet den hybriden Schlüsseltausch
   `X25519MLKEM768` an; iClouds CalDAV- und CardDAV-Server nehmen ihn, heute mitgeschnittener Kalender- und
-  Kontaktverkehr lässt sich also auch später mit einem Quantenrechner nicht entschlüsseln. iClouds Mailserver (IMAP,
-  SMTP) bieten bisher nur X25519; sie bekommen den hybriden Tausch, sobald Apple ihn anbietet, denn kein Code hier
+  Kontaktverkehr lässt sich also auch später mit einem Quantenrechner nicht entschlüsseln. Mailserver (darunter iClouds
+  IMAP und SMTP) bekommen den hybriden Tausch, sobald ihr Anbieter ihn anbietet, denn kein Code hier
   schränkt ein, was TLS anbietet (ein Test prüft das).
-- **Verbindungen:** Die Integration spricht nur Apple-Endpunkte an (`caldav.icloud.com`, `contacts.icloud.com`,
-  `imap.mail.me.com`, `smtp.mail.me.com` und deren Partitionen `pXX-*.icloud.com`), immer über TLS mit dem von
-  Home Assistant verwalteten Zertifikatsspeicher. Es gibt keine Telemetrie und keine Dritt-Dienste.
+- **Verbindungen:** Die Integration spricht nur die Server des Anbieters eines Kontos an: bei iCloud
+  `caldav.icloud.com`, `contacts.icloud.com`, `imap.mail.me.com`, `smtp.mail.me.com` und deren Partitionen
+  `pXX-*.icloud.com`; bei den übrigen Profilen die Server in `providers.py`; bei „Anderer Anbieter“ die, die ein
+  Admin einträgt. Immer verschlüsselt mit dem von Home Assistant verwalteten Zertifikatsspeicher: IMAP mit TLS ab dem
+  ersten Byte, SMTP mit TLS oder STARTTLS, das gelingen muss, CalDAV/CardDAV nur über `https://`. Es gibt keinen
+  Klartext-Modus und keinen Schalter, der die Zertifikatsprüfung abschaltet, und Server werden nie automatisch
+  gesucht (eine gefälschte DNS-Antwort könnte sonst das Passwort umlenken). Es gibt keine Telemetrie und keine
+  Dritt-Dienste.
+- **Abgelehnte Passwörter:** Lehnt ein Server das Passwort ab, meldet sich keine Verbindung des Kontos mehr an (auch
+  nicht der Push von Frieda Postfach), bis das Passwort neu eingegeben ist (Reauth); Anbieter wie Telekom, GMX und
+  WEB.DE sperren Konten nach wiederholten Fehlversuchen.
+- **Vor Assistenten verborgene Konten:** Ein Konto mit ausgeschaltetem „Für Assistenten sichtbar“ steht in keiner
+  LLM-API und nicht am MCP-Endpunkt; nur Frieda Postfach und das Admin-Panel nutzen es.
 - **Rechte pro Zugangstoken:** Jedes Home-Assistant-Token, das den Endpunkt nutzt, bekommt Bereiche (Mail ordnen,
   senden, Kalender, Kontakte, Notizen, löschen; lesen immer). Ein Client sieht und nutzt nur die Werkzeuge seiner
   Bereiche; es zählt das Token, nicht der Name, den ein Client angibt. Neue Tokens können zunächst nur lesen.
@@ -206,7 +229,9 @@ Jeder Commit und jeder Pull Request durchläuft automatisch:
 | Kompromittierte Abhängigkeit oder Build | Gepinnte Abhängigkeiten mit pip-audit, Bandit/Ruff/CodeQL, GitHub Actions auf Commit-SHAs gepinnt, OpenSSF Scorecard, SBOM und signierte Build-Provenance für Release-Artefakte, Dependabot, geschützter `main`-Branch. |
 | Präparierte Abmelde-Links in Mails, die ins lokale Netz zielen (SSRF) | Der Link wird in genau der Form geprüft, die der HTTP-Client verwendet (IDNA/UTS-46-Normalisierung, damit vollbreite oder fremdschriftliche Ziffern kein 127.0.0.1 verstecken); nur https auf Port 443, keine Zugangsdaten, keine lokalen Hostnamen und keine numerischen Kurzformen; die Verbindung nutzt einen Resolver, der private, Loopback- und Link-Local-Adressen verwirft (auch gegen DNS-Rebinding); keine Weiterleitungen, keine Cookies, fester Request-Inhalt; Links ohne Ein-Klick-Unterstützung werden nie aufgerufen. |
 | Anhänge, die außerhalb des vorgesehenen Ordners landen | Ordner muss von Home Assistant erlaubt sein; Unterordner und Dateinamen werden auf sichere Bestandteile reduziert; das aufgelöste Ziel muss unterhalb des Anhang-Ordners liegen (auch bei Symlinks); Größenlimit 25 MB pro Datei. |
-| Verlust des App-Passworts aus dem HA-Speicher | Das Passwort ist nur so sicher wie die HA-Instanz; HA aktuell halten, starke Admin-Passwörter/2FA nutzen, im Zweifel das App-Passwort bei Apple widerrufen. |
+| Ein bei „Anderer Anbieter“ eingetragener Server, der nicht zum Anbieter gehört | Nur ein Admin kann ein Konto hinzufügen; die Server stehen so da wie eingetragen und werden nie automatisch gesucht; TLS mit geprüftem Zertifikat ist Pflicht, ein Host ohne gültiges Zertifikat für seinen Namen bekommt also kein Passwort. Die Diagnose lässt die Server weg. |
+| Aussperren des Kontos durch wiederholte Fehlversuche | Eine abgelehnte Anmeldung stoppt alle Anmeldungen des Kontos, bis ein neues Passwort eingegeben ist. |
+| Verlust des App-Passworts aus dem HA-Speicher | Das Passwort ist nur so sicher wie die HA-Instanz; HA aktuell halten, starke Admin-Passwörter/2FA nutzen, im Zweifel das App-Passwort beim Anbieter widerrufen (wo es keines gibt, das Mail-Passwort ändern). |
 
 ## Release prüfen
 

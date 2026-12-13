@@ -397,3 +397,48 @@ async def test_gmail_views_and_archive() -> None:
         assert await mail.async_special_mailbox("archive") == "[Gmail]/Alle Nachrichten"
         assert await mail.async_special_mailbox("trash") == "[Gmail]/Papierkorb"
         assert await mail.async_special_mailbox("sent") == "[Gmail]/Gesendet"
+
+
+def _entry(provider: str, login: str, minutes: int, **options: Any) -> MockConfigEntry:
+    from datetime import UTC, datetime, timedelta  # noqa: PLC0415
+
+    entry = MockConfigEntry(
+        minor_version=2,
+        domain=DOMAIN,
+        title=login,
+        unique_id=login,
+        data={CONF_PROVIDER: provider, CONF_APPLE_ID: login, CONF_APP_PASSWORD: PASSWORD},
+        options=options,
+    )
+    object.__setattr__(entry, "created_at", datetime(2026, 12, 1, tzinfo=UTC) + timedelta(minutes=minutes))
+    return entry
+
+
+def test_further_accounts_are_named_after_their_provider_not_the_person() -> None:
+    from custom_components.friedafetch.accounts import account_label  # noqa: PLC0415
+
+    old = _entry("icloud", "anna.example@me.com", 0, **{CONF_LEGACY_TOOL_NAMES: True})
+    gmail = _entry("gmail", "anna.example@gmail.com", 1)
+    gmail2 = _entry("gmail", "ben@gmail.com", 2)
+    work = _entry("gmail", "carla@gmail.com", 3, account_label="Arbeit")
+    everyone = [old, gmail, gmail2, work]
+    assert account_label(old, everyone) == "anna_example"  # from before 3.0: unchanged
+    assert account_label(gmail, everyone) == "gmail"
+    assert account_label(gmail2, everyone) == "gmail_ben"  # an older Gmail account exists
+    assert account_label(work, everyone) == "arbeit"
+    # a later account does not rename an earlier one
+    assert account_label(gmail, [old, gmail]) == account_label(gmail, everyone)
+
+
+async def test_tool_description_names_the_provider_not_the_address(hass: HomeAssistant) -> None:
+    from custom_components.friedafetch.mcp_http import ServedTool  # noqa: PLC0415
+
+    entry = _entry("gmail", "anna.example@gmail.com", 1)
+    entry.add_to_hass(hass)
+    tool = type("T", (), {"name": "mail_search", "description": "Search mail."})()
+    served = ServedTool(name="mail_search_gmail", tool=tool, entry=entry)  # type: ignore[arg-type]
+    assert served.description == "Search mail. (account: Gmail)"
+    assert "anna" not in served.description
+    labelled = _entry("gmail", "ben@gmail.com", 2, account_label="arbeit")
+    labelled.add_to_hass(hass)
+    assert ServedTool(name="x", tool=tool, entry=labelled).description == "Search mail. (account: arbeit, Gmail)"  # type: ignore[arg-type]

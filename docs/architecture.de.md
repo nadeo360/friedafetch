@@ -2,9 +2,9 @@
 
 [English](architecture.md) · **Deutsch**
 
-Dieses Dokument beschreibt die Architektur von **Frieda** (`friedafetch`, MCP-Connector für iCloud) und der
+Dieses Dokument beschreibt die Architektur von **Frieda** (`friedafetch`, MCP-Connector für iCloud und weitere Mail-Anbieter) und der
 Erweiterung **Frieda Postfach** (`friedafetch_mail`, Posteingangs-Automatik und KI-Sortierung) nach der Vorlage
-[arc42](https://arc42.org). Stand: Frieda 2.0.35, Frieda Postfach 1.0.61 (Dezember 2026).
+[arc42](https://arc42.org). Stand: Frieda 3.0.0, Frieda Postfach 1.1.0 (Dezember 2026).
 
 Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 [nadeo360/friedafetch-mail](https://github.com/nadeo360/friedafetch-mail)
@@ -15,7 +15,8 @@ Repositories: [nadeo360/friedafetch](https://github.com/nadeo360/friedafetch) ·
 
 ### 1.1 Aufgabenstellung
 
-Frieda macht ein persönliches Apple-iCloud-Konto über Home Assistant für KI-Assistenten nutzbar:
+Frieda macht persönliche Mail-Konten – iCloud, Gmail, Telekom, GMX, WEB.DE, Posteo, mailbox.org oder jeden
+IMAP-Anbieter – über Home Assistant für KI-Assistenten nutzbar:
 
 - **Tools für LLMs** für Kalender, Kontakte, Mail und Notizen – lesen, anlegen, ändern, löschen, senden – plus
   Helfer (freie Zeiten, Geburtstage, doppelte Kontakte, Postfach-Analyse, Abmelden, Anhänge speichern).
@@ -199,6 +200,7 @@ flowchart TB
 | `tools_calendar.py`, `tools_contacts.py`, `tools_mail.py`, `tools_notes.py`, `tools_insights.py` | Die ca. 30 Tools, ein Modul pro Bereich. |
 | `llm_api.py` | Tool-Liste, Options-Filter (`tool_allowed`, `build_tools`), Prompt und die LLM-API von Home Assistant; exportiert die öffentlichen Namen weiter. |
 | `mcp_http.py` | Zustandsloser Streamable-HTTP-MCP-Server, ohne das MCP-SDK (`initialize`, `ping`, `tools/list`, `tools/call`; ADR-54); Profile *voll* und *nur lesen*; Namenszusätze bei mehreren Konten; merkt sich Client-Namen aus `initialize`. |
+| `providers.py`, `tool_names.py` | Anbieter-Profile (iCloud, Gmail, Telekom, GMX, WEB.DE, Posteo, mailbox.org, anderer) mit Servern, TLS-Art und dem, was sie bieten; der Anbieter eines Kontos aus den Entry-Daten (keiner = iCloud). Werkzeugnamen nach Bereich und die Zuordnung zu den Namen vor 3.0 (ADR-65, ADR-66). |
 | `caldav_client.py`, `carddav_client.py`, `dav.py`, `vcard.py` | CalDAV/CardDAV über aiohttp, iCalendar mit `icalendar`, eigener vCard-Parser; Kontakte-Cache (ETag/CTag) verschlüsselt im Speicher. |
 | `mail.py`, `notes.py` | IMAP (aioimaplib, eigene Verbindungsverwaltung, `BODY.PEEK`; Fähigkeiten nach dem Login gelesen; CONDSTORE `STATUS … HIGHESTMODSEQ` und `CHANGEDSINCE`, QRESYNC `VANISHED`; eine ruhende Verbindung wird per NOOP geprüft, eine abgerissene sofort erkannt und ersetzt, eine Befehls-Zeitüberschreitung einmal auf neuer Verbindung wiederholt; Abgleich und Suche öffnen einen Ordner neu, damit sie Änderungen anderer Geräte sehen), Versand per SMTP, Notizen über das IMAP-Postfach „Notes“. |
 | `guard.py` | Stundenkontingente, Empfänger-Richtlinie (alle / Kontakte / Positivliste), geschützte und verborgene Kalender/Postfächer. |
@@ -692,6 +694,9 @@ einem Cache.
 | ADR-63 | Paket-Hinweise nur über den gewählten Benachrichtigungsdienst, morgens gebündelt | Bei Paketen wollen Menschen von Änderungen wissen, aber eine Nachricht je Mail wäre Lärm, und die Benachrichtigungen in HA sind nicht auf dem Handy | Angekommen (mit Ort), zum Abholen (mit Code und Frist), Problem und überfällig kommen einzeln mit einem Tag je Paket (eine neuere ersetzt die ältere); was heute kommt, ist morgens eine Nachricht (Standard 7:30), und „Kommt heute“ nur für ein Paket, das sie nicht genannt hat; beim Heimkommen (gewählte Person) nennt Frieda einmal Pakete beim Nachbarn oder zum Abholen; ohne Benachrichtigungsdienst nichts |
 | ADR-64 | Die Paketliste nach dem Ankunftstag gruppieren und je Paket eine Zeile zeigen | Die Liste war pro Paket auf Status, Nummer, Inhalt, Fortschritt, Zeitfenster, Live-Text und drei Knöpfe angewachsen; eine Wochenleiste darüber filterte nach Tag | Gruppen *Heute* (mit Überfälligem und Problemen), *Abholen*, *Morgen*, *Diese Woche*, *Später*, *Noch ohne Termin*, *Rücksendungen*, *Angekommen*; eine Zeile nennt, was drin ist, dann wann und von wem; sichtbar bleibt nur, was eine Antwort braucht; alles andere öffnet ein Tippen. Die Wochenleiste ist weg; die Dashboard-Karte hat dieselbe Zusammenfassung und eine kompakte Kachel |
 | ADR-60 | Eine Liste der Datei-Hashes ins Release-Zip legen und beim Start vergleichen | Abgebrochene Downloads, halbe Updates und gemischte Dateien zweier Versionen blieben unsichtbar | Eine Reparatur nennt geänderte, fehlende oder zusätzliche Code-Dateien; sie findet Schäden, keinen Angreifer, der in `/config` schreiben kann (dafür ist die signierte Herkunft da) |
+| ADR-65 | Anbieter als feste Profile plus „Anderer Anbieter“ mit Servern, die ein Admin einträgt; keine automatische Suche; nur TLS | Die meisten Nutzer sind bei einer Handvoll Anbieter; Login und Server dürfen weder durch eine gefälschte DNS-Antwort noch durch einen Downgrade umgelenkt werden | Unbekannte Anbieter brauchen eingetippte Server; Profile müssen aktuell bleiben |
+| ADR-66 | Werkzeugnamen nach Bereich (`mail_search`, `calendar_list` …); Konten von vor 3.0 behalten `icloud_…` hinter einer Option; Frieda zeichnet jeden Aufruf unter dem neuen Namen auf | `icloud_` führt einen Assistenten bei einem Gmail-Konto in die Irre; MCP-Clients speichern Berechtigungen nach Namen, eine stille Umbenennung würde sie brechen | Eine Zeit lang zwei Namen je Werkzeug in der Doku; gespeicherte Protokoll-, Nutzungs- und Freigabeeinträge werden beim Lesen umgestellt |
+| ADR-67 | Ein abgelehntes Passwort stoppt jede Anmeldung des Kontos (gemeinsames Kennzeichen, Push eingeschlossen) und startet Reauth | Telekom, GMX und WEB.DE sperren Konten nach wenigen Fehlversuchen; Wiederholungen mehrerer Verbindungen würden es schnell sperren | Nach einer Passwortänderung beim Anbieter wartet das Konto auf das neue, statt es zu versuchen |
 
 ---
 
@@ -779,6 +784,10 @@ flowchart LR
 | Q51 | Ein Shop schreibt über Apples „E-Mail-Adresse verbergen“, und sein stilles Paket wird als angekommen vermerkt | Das Relay wird nicht als stiller Shop gelernt (es steht für viele Shops); „Keine Pakete von“ nimmt nur diese eine Relay-Adresse. Die Ausnahmen liegen eingeklappt unter einer Zeile unter der Liste; jeder Shop zeigt seinen Namen und lässt sich einzeln zurücknehmen |
 | Q52 | Ein DHL-Schlüssel wird im Panel oder in den Optionen gespeichert | DHL wird einmal mit einer nie verschickten Testnummer gefragt; ein abgelehnter Schlüssel wird nicht behalten und am Feld genannt. Ändert sich nur der Schlüssel, übernimmt ihn das Konto ohne Neustart, das Panel bleibt offen; eine Zeile unter der Paketliste zeigt, wann DHL zuletzt geantwortet hat oder was nicht klappt. Ein Neuladen wegen anderer Optionen lässt das Panel 20 Sekunden stehen, statt es zu entfernen (das schickte offene Panels zur Startseite) |
 | Q53 | Eine als *Erledigt* markierte Antwort (oder ein ausgeblendetes Paket, ein Newsletter, ein Termin, eine Regelidee) soll später zurückkommen – nach anderen Änderungen, aus dem Verlauf, nach einem Neustart | Der Eintrag wird beim Ausblenden ganz gemerkt (die letzten 40); *Rückgängig* in der Leiste und im Verlauf holt genau ihn zurück. Das Rückgängig der ganzen Liste (ein Abbild, gültig nur, solange sich nichts geändert hat) bleibt den Paket-Korrekturen |
+| Q54 | Ein Gmail-Konto wird mit App-Passwort hinzugefügt | Nur IMAP wird gefragt (kein CalDAV); das Konto bietet nur Mail-Werkzeuge; der Prompt nennt es „Gmail: mail“; nichts behauptet, Kalender seien abgeschaltet |
+| Q55 | Der Telekom-Server lehnt das gespeicherte Passwort ab (es wurde im Kundencenter geändert) | Keine weitere Anmeldung durch Werkzeuge, Durchläufe von Frieda Postfach oder Push; Home Assistant fragt das Passwort ab; danach lädt das Konto wieder |
+| Q56 | Ein Admin trägt einen eigenen Server mit `https://imap.example` oder eine DAV-Adresse mit `http://` ein | Das Formular lehnt beides ab, bevor etwas gesendet wird; mit gültigen Namen verbindet sich das Konto nur mit TLS und geprüftem Zertifikat |
+| Q57 | Frieda 3.0 wird über 2.0 mit einem iCloud-Konto und einem Claude-Connector installiert | Das Konto wird „iCloud“ mit den alten Werkzeugnamen; Claude arbeitet weiter; nach dem Abschalten der alten Namen sieht Claude `mail_search` & Co., das Panel zeigt ältere Einträge unter den neuen Namen |
 
 ---
 
@@ -787,7 +796,7 @@ flowchart LR
 | Risiko / Schuld | Auswirkung | Gegenmaßnahme / Stand |
 |---|---|---|
 | Das App-Passwort öffnet das gesamte iCloud-Mail-/Kalender-/Kontaktkonto | Hoch, wenn HA kompromittiert ist | Nur im Config Entry gespeichert, in Diagnosedaten geschwärzt; Leitplanken; im Zweifel bei Apple widerrufen |
-| Apple ändert oder beschränkt CalDAV/CardDAV/IMAP | Funktionen fallen aus | Schlanke Protokoll-Clients, Tests pro Protokoll; keine Abhängigkeit von CloudKit |
+| Ein Anbieter ändert oder beschränkt CalDAV/CardDAV/IMAP | Funktionen fallen aus | Schlanke Protokoll-Clients, Tests pro Protokoll; keine Abhängigkeit von CloudKit |
 | Geparkte Aufrufe überstehen keinen Neustart (der Aufruf selbst wird nicht gespeichert) | Offene Freigaben und verzögerte Mails werden beim Neustart geschlossen und müssen neu angefragt werden | Kontingente, Sperren und die Freigabeliste werden gespeichert (ADR-17); die geschlossenen Anfragen bleiben als abgelaufen/abgebrochen sichtbar |
 | Prompt Injection bleibt grundsätzlich möglich | Falsche Sortierung, irreführende Zusammenfassungen | Keine Werkzeuge für die KI, beschränkte Aktionen, Freigaben, Killswitch, Injection-Erkennung |
 | Push deckt nur den Posteingang ab | Andere Postfächer nur alle N Minuten | Dokumentiert; Takt als Rückfallebene |
@@ -798,6 +807,8 @@ flowchart LR
 | Dovecot ist nicht iCloud | iCloud kann IMAP anders beantworten als der Testserver | Früher abweichendes Verhalten ist durch Tests festgehalten; Diagnosedaten zeigen die Fähigkeiten und den Stand des Abgleichs |
 | Ein lokales KI-Modell ist langsam (etwa eine Minute pro Mail) | Durchgänge dauern Minuten, das Stundenlimit wird später erreicht | Bewertete Mails erscheinen sofort; Zeitlimit pro Aufruf; die Neubewertung wartet auf das Stundenlimit |
 | iCloud drosselt oder begrenzt Verbindungen | Durchläufe und Abgleich schlagen eine Weile fehl | Sich verdoppelnde Pause statt neuer Anmeldungen (ADR-39); der Problem-Sensor und nach einer Stunde eine Reparaturmeldung machen es sichtbar |
+| Anbieter unterscheiden sich in IMAP-Details (Labels bei Gmail, fehlendes IDLE oder CONDSTORE, Ordnernamen) | Falsche Ordner oder doppelte Mails in einer Suche | Special-Use-Kennzeichen zuerst, Gmails Ansichten markiert und zuletzt gefragt, Rückfall auf Takt und vollen Abgleich; Tests je Anbieterverhalten |
+| Gmail-Kalender/-Kontakte und Microsoft-Konten brauchen OAuth | Bei Gmail nur Mail, Outlook/Hotmail noch nicht | Dokumentiert; OAuth über die Application Credentials von Home Assistant ist die nächste Stufe |
 
 ---
 
@@ -808,7 +819,9 @@ flowchart LR
 | **MCP** | Model Context Protocol – Standardprotokoll, über das KI-Clients Tools aufrufen |
 | **LLM-API** | Schnittstelle von Home Assistant, die Gesprächsagenten und dem HA-MCP-Server Tools anbietet |
 | **AI Task** | Integration/Entitätstyp von Home Assistant (`ai_task.*`), der KI-Aufgaben mit strukturierter Ausgabe ausführt |
-| **App-spezifisches Passwort** | Apple-Passwort für Drittanbieter-Apps; erlaubt Zugriff per CalDAV/CardDAV/IMAP/SMTP |
+| **App-Passwort** | Passwort für eine einzelne App, das ein Anbieter ausstellt (Apple: app-spezifisches Passwort, Google: App-Passwort); erlaubt Zugriff per CalDAV/CardDAV/IMAP/SMTP und lässt sich einzeln widerrufen |
+| **Anbieter-Profil** | Was Frieda über einen Anbieter weiß (`providers.py`): IMAP-/SMTP-Server, TLS-Art, CalDAV-/CardDAV-Adressen, Notizen, woher das Passwort kommt |
+| **Alte Werkzeugnamen** | Die `icloud_…`-Namen von vor 3.0, je Konto behalten, bis die Option ausgeschaltet wird |
 | **IMAP IDLE / Push** | IMAP-Erweiterung: Der Server meldet neue Mails über eine offene Verbindung |
 | **Guard** | Richtlinien-Schicht von Frieda: Kontingente, Empfänger-Richtlinie, geschützte/verborgene Bereiche |
 | **Freigabe** | Bestätigung eines geparkten Tool-Aufrufs durch einen Menschen (Human in the Loop) |

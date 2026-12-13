@@ -106,7 +106,7 @@
           "legacy_tool_names": "Alte Werkzeugnamen (icloud_…) beibehalten"
         },
         "data_description": {
-          "account_label": "Kurzname wie privat oder arbeit. Bei mehr als einem Konto erhalten die Werkzeuge weiterer Konten dieses Suffix, z. B. calendar_list_events_arbeit. Standard: der Teil der Adresse vor dem @.",
+          "account_label": "Kurzname wie privat oder arbeit. Bei mehr als einem Konto erhalten die Werkzeuge weiterer Konten dieses Suffix, z. B. calendar_list_events_arbeit. Standard: der Anbieter (z. B. gmail), mit dem Teil der Adresse vor dem @ nur, wenn es schon ein älteres Konto beim selben Anbieter gibt; Konten von vor 3.0 behalten den Teil vor dem @.",
           "read_only": "Blendet alle Tools zum Erstellen, Ändern, Löschen und Senden aus.",
           "allow_delete": "Termine, Kontakte, E-Mails und Notizen.",
           "max_results": "Standardwert, wenn ein Tool keine Anzahl angibt.",

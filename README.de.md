@@ -257,7 +257,10 @@ curl -s -X POST https://<home-assistant>/api/friedafetch \
 
 Die Integration wird pro Konto einmal hinzugefügt, auch bei verschiedenen Anbietern (etwa iCloud und Gmail). Das
 erste Konto behält die einfachen Tool-Namen (`mail_search`); jedes weitere Konto bekommt ein Suffix aus seiner
-**Kontobezeichnung** (Option) oder dem Teil der Adresse vor dem @, z. B. `mail_search_arbeit`. Der Prompt nennt jedes
+**Kontobezeichnung** (Option), sonst aus dem Anbieter, z. B. `mail_search_gmail`; nur wenn es schon ein älteres Konto
+beim selben Anbieter gibt, kommt der Teil der Adresse vor dem @ dazu (`mail_search_gmail_anna`). Konten von vor 3.0
+behalten als Suffix den Teil der Adresse vor dem @. Die Werkzeugbeschreibung nennt Bezeichnung und Anbieter, nicht die
+Adresse. Der Prompt nennt jedes
 Konto mit Anbieter und dem, was es bietet, z. B. „anna@example.com (Gmail: mail)“. Die LLM-APIs werden genauso registriert
 (`friedafetch`, `friedafetch_arbeit`), das Panel zeigt eine Kontoauswahl. Jedes Konto hat eigene Optionen.
 
