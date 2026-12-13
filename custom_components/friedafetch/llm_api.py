@@ -1,4 +1,4 @@
-"""LLM API exposing iCloud data as tools (consumed by the MCP Server integration)."""
+"""LLM API exposing mail, calendar and contact data as tools (consumed by the MCP Server integration)."""
 
 from __future__ import annotations
 

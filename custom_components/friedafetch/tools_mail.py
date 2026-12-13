@@ -32,7 +32,7 @@ _LOGGER = logging.getLogger(__name__)
 class ListMailboxes(ICloudTool):
     name = "mail_list_mailboxes"
     feature = "mail"
-    description = "List the mailboxes (folders) of the iCloud mail account."
+    description = "List the mailboxes (folders) of the mail account."
     parameters = vol.Schema({})
 
     async def run(self, hass, args):
@@ -142,7 +142,7 @@ class SendMail(ICloudTool):
     writes = True
     sends_mail = True
     description = (
-        "Send an e-mail from the user's iCloud account, optionally as a reply to an existing message "
+        "Send an e-mail from the user's account, optionally as a reply to an existing message "
         "(reply_to_uid + reply_to_mailbox; the subject then defaults to 'Re: ...' and the original is quoted). "
         "Always confirm recipients and content with the user before sending."
     )

@@ -21,7 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 class ListCalendars(ICloudTool):
     name = "calendar_list"
     feature = "calendar"
-    description = "List the user's iCloud calendars with their ids. Use the id in the other calendar tools."
+    description = "List the user's calendars with their ids. Use the id in the other calendar tools."
     parameters = vol.Schema({})
 
     async def run(self, hass, args):
