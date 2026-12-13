@@ -451,6 +451,9 @@ connection and show the same account switch in their panels, with the names from
   mailbox follow the approvals (“approve deleting”, mass threshold). Unattended runs (timer, push) and runs requested
   by an AI change at most 100 messages (50 deletions) per run and count against the hourly quota for mail changes;
   the rest follows in the next run. AI sorting counts against the same quota.
+- **Forwarding rules:** Postfach rules can forward newly arriving mail (`forward_to`) under Frieda's send rules
+  (sending allowed, recipients policy, quota). An assistant sets such a rule up only with approval, and mail that
+  Frieda forwarded already never goes out a second time.
 - **Supply chain:** every commit runs tests, Ruff with the Bandit rule set, Bandit, CodeQL, pip-audit, hassfest and
   HACS validation; GitHub Actions are pinned to commit SHAs, the `main` branch is protected, OpenSSF Scorecard rates
   the repository continuously, Dependabot and GitHub security alerts are enabled. Releases are built by GitHub

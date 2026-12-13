@@ -480,6 +480,9 @@ hast, nutzen dessen Verbindung und zeigen im Panel dieselbe Kontoauswahl mit den
   Push) und von einer KI angestoßene Läufe ändern höchstens 100 Mails (50 Löschungen) pro Lauf und zählen gegen das
   Stundenkontingent für Mail-Änderungen; der Rest folgt im nächsten Lauf. Die KI-Sortierung zählt gegen dasselbe
   Kontingent.
+- **Weiterleitungsregeln:** Postfach-Regeln können neu eingehende Mails weiterleiten (`forward_to`). Dafür gelten
+  Friedas Sende-Regeln (Senden erlaubt, Empfänger-Richtlinie, Kontingent). Ein Assistent legt solche Regeln nur mit
+  Freigabe an, und Mails, die Frieda schon weitergeleitet hat, gehen nie ein zweites Mal hinaus.
 - **Lieferkette:** Jeder Commit läuft durch Tests, Ruff mit Bandit-Regeln, Bandit, CodeQL, pip-audit, hassfest und
   HACS-Validierung; GitHub Actions sind auf Commit-SHAs gepinnt, der `main`-Branch ist geschützt, OpenSSF Scorecard
   bewertet das Repository laufend, Dependabot und GitHub-Sicherheitswarnungen sind aktiv. Releases werden von GitHub
