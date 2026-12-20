@@ -296,8 +296,8 @@ Calendar, contact and note tools only appear where the provider has them.
 | `contacts_update`  | change a contact (list fields replace the existing list)                    |
 | `contacts_delete`  | delete a contact                                                            |
 | `mail_list_mailboxes`  | mailboxes/folders                                                           |
-| `mail_search`     | filter mail (sender, subject, full text, date range, unseen, flagged)       |
-| `mail_get`        | read a mail (text, optional HTML, attachment list, optional raw headers)    |
+| `mail_search`     | filter mail (sender, subject, full text, date range, unseen, flagged; with Frieda Postfach's AI sorting also by `category`, and every result shows its category) |
+| `mail_get`        | read a mail (text, optional HTML, attachment list, optional raw headers; AI category with Frieda Postfach) |
 | `mail_send`       | send or reply (quote, In-Reply-To, copy in the sent folder)                 |
 | `mail_mark`       | read/unread, flagged/unflagged – one or many uids (`uids`) at once          |
 | `mail_move`       | move to another folder – one or many uids with a single IMAP command        |

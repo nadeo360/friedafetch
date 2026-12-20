@@ -338,6 +338,21 @@ def _summary_fields(item: FetchItem, msg: Message, mailbox: str, flags: list[str
     }
 
 
+def _uid_ranges(uids: list[int]) -> str:
+    """An IMAP uid set with ranges ("3:5,9"): a few thousand uids stay a short command."""
+    values = sorted({int(u) for u in uids})
+    parts: list[str] = []
+    start = prev = values[0]
+    for uid in values[1:]:
+        if uid == prev + 1:
+            prev = uid
+            continue
+        parts.append(str(start) if start == prev else f"{start}:{prev}")
+        start = prev = uid
+    parts.append(str(start) if start == prev else f"{start}:{prev}")
+    return ",".join(parts)
+
+
 def is_newsletter(msg: Message) -> bool:
     """Bulk mail: has an unsubscribe link, a mailing list id or Precedence bulk/list."""
     if msg.get("List-Unsubscribe") or msg.get("List-Id"):
@@ -737,8 +752,15 @@ class ICloudMail:
         unseen_only: bool = False,
         flagged_only: bool = False,
         limit: int = 25,
+        uids: list[int] | None = None,
     ) -> list[dict[str, Any]]:
+        """Header summaries of the newest matching messages. ``uids`` limits the search to these messages (an
+        extension's list, e.g. the mails of one AI category); an empty list finds nothing."""
+        if uids is not None and not uids:
+            return []
         criteria: list[str] = []
+        if uids is not None:
+            criteria.extend(["UID", _uid_ranges(uids)])
         local_filters: list[tuple[str, str]] = []
 
         def add_text(key: str, value: str | None) -> None:

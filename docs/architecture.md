@@ -173,7 +173,7 @@ flowchart TB
   mcp --> api --> safety --> clients
   ui1 --> safety
   P -. registers .-> ext
-  ext -. tool_classes, rule_matcher .-> api
+  ext -. tool_classes, rule_matcher, mail_categories .-> api
   rules --> clients
   ai --> clients
   idle --> rules
@@ -189,7 +189,7 @@ flowchart TB
 |---|---|
 | **Frieda** | Connection to one mail account (any supported provider) per config entry, all tools, both entry points, guard rails, panel “Frieda” (overview, usage, approvals, change log). No background jobs, no file writes of its own (except the optional attachment store). |
 | **Frieda Postfach** | Attaches to a Frieda account, adds rules, push, AI sorting, the activity with its mail state, “For you”, overview, sensors, events and the panel “Frieda Postfach”. Has no credentials of its own. |
-| **Extension interface** | `ICloudClients.extensions[name]` holds an object with optional `tool_classes`, `rule_matcher(mailbox)` and `status()`; signals `friedafetch_account_ready` / `friedafetch_account_unloaded`. |
+| **Extension interface** | `ICloudClients.extensions[name]` holds an object with optional `tool_classes`, `rule_matcher(mailbox)`, `mail_categories` (names, annotate, locate: the AI categories on `mail_search`/`mail_get`) and `status()`; signals `friedafetch_account_ready` / `friedafetch_account_unloaded`. |
 
 ### 5.2 Level 2 – Frieda
 

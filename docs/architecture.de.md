@@ -173,7 +173,7 @@ flowchart TB
   mcp --> api --> safety --> clients
   ui1 --> safety
   P -. meldet an .-> ext
-  ext -. tool_classes, rule_matcher .-> api
+  ext -. tool_classes, rule_matcher, mail_categories .-> api
   rules --> clients
   ai --> clients
   idle --> rules
@@ -189,7 +189,7 @@ flowchart TB
 |---|---|
 | **Frieda** | Verbindung zu einem Mail-Konto (jeder unterstützte Anbieter) pro Config Entry, alle Tools, beide Zugänge, Leitplanken, Panel „Frieda“ (Überblick, Nutzung, Freigaben, Änderungsprotokoll). Keine Hintergrundjobs, keine eigenen Dateischreibvorgänge (außer der optionalen Anhang-Ablage). |
 | **Frieda Postfach** | Hängt sich an ein Frieda-Konto, ergänzt Regeln, Push, KI-Sortierung, die Aktivität mit ihrem Mail-Stand, „Für dich“, Überblick, Sensoren, Ereignisse und das Panel „Frieda Postfach“. Keine eigenen Zugangsdaten. |
-| **Erweiterungs-Schnittstelle** | `ICloudClients.extensions[name]` enthält ein Objekt mit optionalen `tool_classes`, `rule_matcher(mailbox)` und `status()`; Signale `friedafetch_account_ready` / `friedafetch_account_unloaded`. |
+| **Erweiterungs-Schnittstelle** | `ICloudClients.extensions[name]` enthält ein Objekt mit optionalen `tool_classes`, `rule_matcher(mailbox)`, `mail_categories` (names, annotate, locate: die KI-Kategorien in `mail_search`/`mail_get`) und `status()`; Signale `friedafetch_account_ready` / `friedafetch_account_unloaded`. |
 
 ### 5.2 Ebene 2 – Frieda
 

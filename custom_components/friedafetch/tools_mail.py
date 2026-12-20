@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.util import dt as dt_util
@@ -40,6 +40,52 @@ class ListMailboxes(ICloudTool):
         return {"mailboxes": [{k: v for k, v in b.items() if k != "flags"} for b in boxes]}
 
 
+def mail_categories(clients: Any) -> Any | None:
+    """The categories of an extension (Frieda Postfach's AI sorting), or None.
+
+    The object offers ``names()`` (the configured categories), ``annotate(messages)`` (adds ``category`` to message
+    summaries it knows: name, source ``ai``/``known_sender``/``rule``/``correction``, confidence) and
+    ``locate(name)`` (``{"places": {mailbox: [uids]}, "unlocated": n}``, raises ValueError for an unknown name).
+    """
+    for ext in clients.extensions.values():
+        provider = getattr(ext, "mail_categories", None)
+        if provider is not None:
+            return provider
+    return None
+
+
+def annotate(clients: Any, messages: list[dict[str, Any]]) -> None:
+    """Add the extension's category to the messages; never fails the tool (the category is extra information)."""
+    provider = mail_categories(clients)
+    if provider is None or not messages:
+        return
+    try:
+        provider.annotate(messages)
+    except Exception as err:  # noqa: BLE001 - an extension's error must not break reading mail
+        _LOGGER.debug("Adding the mail categories failed: %s", err)
+
+
+def _newest_first(message: dict[str, Any]) -> float:
+    try:
+        return -datetime.fromisoformat(str(message.get("date"))).timestamp()
+    except (TypeError, ValueError):
+        return 0.0  # without a date: last
+
+
+_SEARCH_PARAMS = {
+    vol.Optional("mailbox", description="Mailbox name, default INBOX"): str,
+    vol.Optional("query", description="Full-text search (subject/body)"): str,
+    vol.Optional("sender", description="Filter by sender address or name"): str,
+    vol.Optional("recipient"): str,
+    vol.Optional("subject"): str,
+    vol.Optional("since", description="Only messages on/after this date"): str,
+    vol.Optional("before", description="Only messages before this date"): str,
+    vol.Optional("unseen_only"): bool,
+    vol.Optional("flagged_only"): bool,
+    vol.Optional("limit"): int,
+}
+
+
 class SearchMail(ICloudTool):
     name = "mail_search"
     feature = "mail"
@@ -47,39 +93,92 @@ class SearchMail(ICloudTool):
         "Search or list e-mails in a mailbox (newest first) and return header summaries. "
         "Without filters the most recent messages are returned. Dates as YYYY-MM-DD."
     )
-    parameters = vol.Schema(
-        {
-            vol.Optional("mailbox", description="Mailbox name, default INBOX"): str,
-            vol.Optional("query", description="Full-text search (subject/body)"): str,
-            vol.Optional("sender", description="Filter by sender address or name"): str,
-            vol.Optional("recipient"): str,
-            vol.Optional("subject"): str,
-            vol.Optional("since", description="Only messages on/after this date"): str,
-            vol.Optional("before", description="Only messages before this date"): str,
-            vol.Optional("unseen_only"): bool,
-            vol.Optional("flagged_only"): bool,
-            vol.Optional("limit"): int,
-        }
-    )
+    parameters = vol.Schema(_SEARCH_PARAMS)
+
+    def __init__(self, clients: Any) -> None:
+        super().__init__(clients)
+        provider = mail_categories(clients)
+        if provider is None:
+            return
+        try:
+            names = [str(n) for n in provider.names()]
+        except Exception:  # noqa: BLE001 - without the names the filter is still offered
+            names = []
+        listed = f" ({', '.join(names)})" if names else ""
+        self.description = (type(self).description or "") + (
+            " Each message carries the category the AI sorting of Frieda Postfach gave it (category: name, source "
+            "ai/known_sender/rule/correction, confidence), where it rated the message."
+        )
+        self.parameters = vol.Schema(
+            {
+                **_SEARCH_PARAMS,
+                vol.Optional(
+                    "category",
+                    description=(
+                        f"Only messages of this AI sorting category{listed}, see mail_list_categories. Without "
+                        "mailbox, every folder that holds such messages is searched; combines with the other filters"
+                    ),
+                ): str,
+            }
+        )
 
     async def run(self, hass, args):
         from .util import to_datetime  # noqa: PLC0415
 
         since = self._dt(args.get("since"))
         before = self._dt(args.get("before"))
-        messages = await self.clients.mail.async_search(
-            self._mailbox(args),
-            query=args.get("query"),
-            sender=args.get("sender"),
-            recipient=args.get("recipient"),
-            subject=args.get("subject"),
-            since=to_datetime(since, self.tz) if since else None,
-            before=to_datetime(before, self.tz) if before else None,
-            unseen_only=bool(args.get("unseen_only")),
-            flagged_only=bool(args.get("flagged_only")),
-            limit=clamp(args.get("limit"), min(25, self.clients.max_results), MAX_RESULTS_LIMIT),
-        )
+        limit = clamp(args.get("limit"), min(25, self.clients.max_results), MAX_RESULTS_LIMIT)
+        filters = {
+            "query": args.get("query"),
+            "sender": args.get("sender"),
+            "recipient": args.get("recipient"),
+            "subject": args.get("subject"),
+            "since": to_datetime(since, self.tz) if since else None,
+            "before": to_datetime(before, self.tz) if before else None,
+            "unseen_only": bool(args.get("unseen_only")),
+            "flagged_only": bool(args.get("flagged_only")),
+            "limit": limit,
+        }
+        if args.get("category"):
+            return await self._by_category(str(args["category"]), args.get("mailbox"), filters)
+        messages = await self.clients.mail.async_search(self._mailbox(args), **filters)
+        annotate(self.clients, messages)
         return {"mailbox": args.get("mailbox") or "INBOX", "count": len(messages), "messages": messages}
+
+    async def _by_category(self, category: str, mailbox: str | None, filters: dict[str, Any]) -> dict[str, Any]:
+        provider = mail_categories(self.clients)
+        if provider is None:
+            raise ValueError("Categories need the AI sorting of Frieda Postfach, which is not set up for this account")
+        found = provider.locate(category)
+        places: dict[str, list[int]] = dict(found.get("places") or {})
+        if mailbox:
+            self.clients.guard.check_mailbox_visible(mailbox)
+            places = {mailbox: places.get(mailbox, [])}
+        messages: list[dict[str, Any]] = []
+        guard = self.clients.guard
+        for box, uids in places.items():
+            if not uids:
+                continue
+            try:
+                guard.check_mailbox_visible(box)
+            except PolicyError:
+                continue  # a folder hidden from AI clients stays hidden, also for a category
+            messages.extend(await self.clients.mail.async_search(box, uids=list(uids), **filters))
+        annotate(self.clients, messages)
+        # the uids are a snapshot: a message that carries another category by now (a correction) is left out
+        wanted = category.casefold()
+        messages = [m for m in messages if str((m.get("category") or {}).get("name") or "").casefold() == wanted]
+        messages.sort(key=_newest_first)
+        messages = messages[: filters["limit"]]
+        result: dict[str, Any] = {
+            "mailbox": mailbox or sorted(places),
+            "category": category,
+            "count": len(messages),
+            "messages": messages,
+        }
+        if found.get("unlocated"):
+            result["not_located"] = int(found["unlocated"])  # moved since: Frieda Postfach looks them up soon
+        return result
 
 
 class GetMail(ICloudTool):
@@ -97,13 +196,16 @@ class GetMail(ICloudTool):
     )
 
     async def run(self, hass, args):
-        return await self.clients.mail.async_get_message(
+        message = await self.clients.mail.async_get_message(
             self._mailbox(args),
             int(args["uid"]),
             prefer_html=bool(args.get("prefer_html")),
             max_chars=clamp(args.get("max_chars"), 20000, 200000),
             include_headers=bool(args.get("include_headers")),
         )
+        if isinstance(message, dict):
+            annotate(self.clients, [message])
+        return message
 
 
 async def check_sending(clients: Any, to: list[str], cc: list[str] | None = None, bcc: list[str] | None = None) -> None:
