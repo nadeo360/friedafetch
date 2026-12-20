@@ -89,8 +89,9 @@ class ICloudClients:
         self.audit = audit
         self.approvals = approvals
         self.attachments = attachments
-        # Extensions such as Frieda Postfach register here (name -> object with optional ``tool_classes``
-        # and ``rule_matcher(mailbox)``); they are rebuilt on every reload of the account.
+        # Extensions such as Frieda Postfach register here (name -> object with optional ``tool_classes``,
+        # ``rule_matcher(mailbox)`` and ``mail_categories``, see tools_mail.mail_categories); they are rebuilt on
+        # every reload of the account.
         self.extensions: dict[str, Any] = {}
         self.entry_id: str | None = None
         self.usage: Any | None = None  # usage.UsageStats, set up by the integration

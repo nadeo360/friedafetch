@@ -311,8 +311,8 @@ Kontakt- und Notiz-Werkzeuge erscheinen nur, wo der Anbieter sie hat.
 | `contacts_update`  | Kontakt ändern (Listenfelder ersetzen die bestehende Liste)                  |
 | `contacts_delete`  | Kontakt löschen                                                              |
 | `mail_list_mailboxes`  | Postfächer/Ordner                                                            |
-| `mail_search`     | Mails filtern (Absender, Betreff, Volltext, Zeitraum, ungelesen, markiert)   |
-| `mail_get`        | Mail lesen (Text, optional HTML, Anhangsliste)                               |
+| `mail_search`     | Mails filtern (Absender, Betreff, Volltext, Zeitraum, ungelesen, markiert; mit der KI-Sortierung von Frieda Postfach auch nach `category`, jedes Ergebnis zeigt seine Kategorie) |
+| `mail_get`        | Mail lesen (Text, optional HTML, Anhangsliste; KI-Kategorie mit Frieda Postfach) |
 | `mail_send`       | Mail senden oder beantworten (Zitat, In-Reply-To, Kopie im Ordner „Gesendet“ des Kontos)  |
 | `mail_mark`       | gelesen/ungelesen, markiert/unmarkiert – eine oder viele UIDs (`uids`) auf einmal |
 | `mail_move`       | In anderen Ordner verschieben – eine oder viele UIDs mit einem IMAP-Befehl   |
