@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from custom_components.friedafetch.guard import Guard, PolicyError
-from custom_components.friedafetch.mail import ForwardLoopError, ICloudMail
+from custom_components.friedafetch.mail import ForwardLoopError, ICloudMail, MailError
 from custom_components.friedafetch.tools_mail import async_checked_forward
 
 
@@ -93,6 +93,18 @@ async def test_a_forwarded_message_is_not_forwarded_again() -> None:
     ):
         await mail.async_forward("INBOX", 7, ["anna@example.com"])
     deliver.assert_not_called()
+
+
+async def test_a_sent_mail_counts_as_sent_when_the_copy_cannot_be_stored() -> None:
+    mail = _mail()
+    with (
+        patch("custom_components.friedafetch.mail.aiosmtplib.send", AsyncMock()) as send,
+        patch.object(mail, "async_fetch_raw", AsyncMock(return_value=(None, _original()))),
+        patch.object(mail, "async_special_mailbox", AsyncMock(side_effect=MailError("connection lost"))),
+    ):
+        result = await mail.async_forward("INBOX", 7, ["anna@example.com"])  # no error: a retry would send it twice
+    send.assert_awaited_once()
+    assert result["stored_in"] is None
 
 
 def _clients(**options) -> SimpleNamespace:

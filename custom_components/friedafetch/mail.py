@@ -1261,10 +1261,12 @@ class ICloudMail:
             raise MailAuthError(f"SMTP authentication failed: {err}") from err
         except (aiosmtplib.SMTPException, OSError, TimeoutError) as err:
             raise MailError(f"Sending failed: {err}") from err
-        sent_box = await self.async_special_mailbox("sent")
-        if sent_box:
-            try:
+        # the mail is out: an error from here on must not look like a failed send (it would be sent again)
+        sent_box = None
+        try:
+            sent_box = await self.async_special_mailbox("sent")
+            if sent_box:
                 await self.async_append(sent_box, msg.as_bytes())
-            except MailError as err:
-                _LOGGER.debug("Could not store sent message: %s", err)
+        except MailError as err:
+            _LOGGER.debug("Could not store sent message: %s", err)
         return sent_box
