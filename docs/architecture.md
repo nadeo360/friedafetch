@@ -464,7 +464,8 @@ locks and the approval list are stored per account and flushed on unload, so res
 keeps every vCard encrypted (AES-256-GCM, random key per process, ciphertext bound to the record). The mailbox list
 is cached once per account and shared by all its IMAP connections.
 
-Mail automation asks the server only for new UIDs (`UID n:*`) and stores UIDVALIDITY per mailbox; when the server
+Mail automation asks the server only for new UIDs (`UID n:*`; the starting point once with `ALL`, because iCloud
+refuses `UID *`) and stores UIDVALIDITY per mailbox; when the server
 renumbers a mailbox, nothing is processed and the starting point is set again. The look keeps HIGHESTMODSEQ and
 UIDVALIDITY per folder with the activity, so after a restart it asks only for what changed meanwhile; a folder with a
 new UIDVALIDITY has its messages found again by Message-ID instead of trusting old UIDs. The mailbox list is read

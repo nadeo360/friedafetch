@@ -25,9 +25,35 @@ async def test_new_uids_asks_for_the_range_only() -> None:
     assert await mail.async_new_uids("INBOX", 41) == [42, 43]
     mail.async_search_uids = AsyncMock(return_value=[7, 9])
     assert await mail.async_last_uid("INBOX") == 9
-    mail.async_search_uids.assert_awaited_once_with("INBOX", ["UID", "*"])
+    mail.async_search_uids.assert_awaited_once_with("INBOX", ["ALL"])
     mail.async_search_uids = AsyncMock(return_value=[])
     assert await mail.async_last_uid("INBOX") == 0
+
+
+async def test_the_starting_point_works_on_icloud() -> None:
+    """iCloud answers "UID SEARCH UID *" with BAD Parse Error (friedafetch#32)."""
+
+    async def uid_search(*criteria, charset=None):
+        if criteria == ("UID", "*"):
+            return SimpleNamespace(result="BAD", lines=[b"Parse Error"])
+        return SimpleNamespace(result="OK", lines=[b"5 9 12", b"SEARCH completed"])
+
+    mail = _mail()
+    select = AsyncMock(return_value=SimpleNamespace(result="OK", lines=[]))
+    await _with(mail, _fake_client({"IMAP4rev1"}, select=select, uid_search=uid_search))
+    assert await mail.async_last_uid("INBOX") == 12
+
+
+async def test_a_refused_search_names_what_was_asked_but_no_addresses() -> None:
+    mail = _mail()
+    select = AsyncMock(return_value=SimpleNamespace(result="OK", lines=[]))
+    refused = AsyncMock(return_value=SimpleNamespace(result="BAD", lines=[b"Parse Error"]))
+    await _with(mail, _fake_client({"IMAP4rev1"}, select=select, uid_search=refused))
+    with pytest.raises(MailError, match=r"SEARCH UID 42:\* failed"):
+        await mail.async_new_uids("INBOX", 41)
+    with pytest.raises(MailError) as err:
+        await mail.async_search_uids("INBOX", ["FROM", '"anna@example.com"'])
+    assert "SEARCH FROM failed" in str(err.value) and "anna" not in str(err.value)
 
 
 async def test_select_remembers_uidvalidity() -> None:

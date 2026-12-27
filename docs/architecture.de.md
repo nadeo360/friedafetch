@@ -472,7 +472,8 @@ umgerechnet). Der Kontakte-Cache liegt nur im Speicher und hält jede vCard vers
 Schlüssel pro Prozess, Chiffrat an den Datensatz gebunden). Die Postfachliste wird einmal pro Konto zwischengespeichert
 und von allen IMAP-Verbindungen des Kontos geteilt.
 
-Die Mail-Automatik fragt beim Server nur neue UIDs ab (`UID n:*`) und speichert UIDVALIDITY pro Postfach; vergibt
+Die Mail-Automatik fragt beim Server nur neue UIDs ab (`UID n:*`; den Startpunkt einmalig mit `ALL`, weil iCloud
+`UID *` ablehnt) und speichert UIDVALIDITY pro Postfach; vergibt
 der Server die UIDs neu, wird nichts verarbeitet und der Startpunkt neu gesetzt. Der Abgleich hält HIGHESTMODSEQ und
 UIDVALIDITY pro Ordner bei der Aktivität und fragt nach einem Neustart nur, was sich seitdem geändert hat; in einem
 Ordner mit neuer UIDVALIDITY werden die Mails per Message-ID wiedergefunden, statt alten UIDs zu trauen. Die

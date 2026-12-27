@@ -857,7 +857,9 @@ class ICloudMail:
             await self._select(client, mailbox, fresh=True)
             response = await client.uid_search(*criteria, charset=None)
             if response.result != "OK":
-                raise MailError(f"SEARCH failed: {response.lines}")
+                # what was asked helps with a server's refusal; names and addresses in other criteria stay out of logs
+                asked = " ".join(criteria)[:60] if criteria[:1] == ["UID"] else " ".join(criteria[:1])
+                raise MailError(f"SEARCH {asked} failed: {response.lines}")
             uids: list[int] = []
             for line in response.lines:
                 if isinstance(line, (bytes, bytearray)):
@@ -876,8 +878,11 @@ class ICloudMail:
         return [u for u in uids if u > after_uid]
 
     async def async_last_uid(self, mailbox: str) -> int:
-        """Highest UID of a mailbox (0 when empty) – a cheap starting point for 'only new mail'."""
-        uids = await self.async_search_uids(mailbox, ["UID", "*"])
+        """Highest UID of a mailbox (0 when empty) – the starting point for 'only new mail', asked for once.
+
+        Not "UID *": iCloud refuses that with "BAD Parse Error" (it does take the range "n:*").
+        """
+        uids = await self.async_search_uids(mailbox, ["ALL"])
         return max(uids) if uids else 0
 
     async def async_status(self, mailbox: str) -> dict[str, int]:
