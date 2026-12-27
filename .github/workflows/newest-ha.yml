@@ -27,7 +27,9 @@ jobs:
       # deliberately not hash-pinned: this run is about what is new; it holds no secrets and only reads the repository
       - name: Install the newest release over the test plugin
         # the test plugin pins what the Home Assistant it was built for pins (SQLAlchemy, Pillow, ...): the newest
-        # release's own pins win, or the resolver finds no solution between two releases of the test plugin
+        # release's own pins win, or the resolver finds no solution between two releases of the test plugin.
+        # package_constraints.txt holds the pins of its integrations too: without it the newest habluetooth came in,
+        # which neither Home Assistant nor the test plugin works with
         env:
           PINS: |
             import json, re, sys
@@ -39,6 +41,9 @@ jobs:
         run: |
           curl -fsS https://pypi.org/pypi/homeassistant/json \
             | python -c "$PINS" > newest.txt
+          version=$(sed -n 's/^homeassistant==//p' newest.txt)
+          curl -fsS "https://raw.githubusercontent.com/home-assistant/core/$version/homeassistant/package_constraints.txt" \
+            | grep -E '^[A-Za-z0-9_.-]+==[^ ,;]+$' >> newest.txt
           cat newest.txt
           uv pip install --system --override newest.txt -r requirements/ha-next/test.in
       - run: python -m pytest -q --timeout=120 -p tests.newest_ha tests
